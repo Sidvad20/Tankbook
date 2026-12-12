@@ -576,18 +576,18 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
     cache={sha:j.sha,docs:o.docs||{}};cacheAt=Date.now();return cache;
   }
   async function putMany(bodies){
-    for(var i=0;i<4;i++){
-      var f=await load(true);
+    for(var i=0;i<1;i++){
+      // Write against the exact cloud version the app last merged. If anyone wrote since, GitHub refuses (409) and the app merges again; a stale snapshot is never replayed.
+      var f=(cache&&Date.now()-cacheAt<60000)?cache:await load(true);
       var docs=Object.assign({},f.docs);
       Object.keys(bodies).forEach(function(n){docs[n]=JSON.parse(JSON.stringify(bodies[n]))});
       var payload={message:'Tankbook sync',content:enc(JSON.stringify({v:1,docs:docs})),sha:f.sha||undefined};
       if(!payload.sha)delete payload.sha;
       var w=await gh('/contents/'+FILE,{method:'PUT',body:JSON.stringify(payload)});
-      if(w.status===409||w.status===422){cache=null;continue}
+      if(w.status===409||w.status===422){cache=null;var ce=new Error('conflict: another device saved first');ce.conflict=true;throw ce}
       if(!w.ok)throw err(w);
       var j=await w.json();cache={sha:j.content.sha,docs:docs};cacheAt=Date.now();return;
     }
-    throw new Error('Another device was writing. Try again.');
   }
   // Writes made together go out as ONE commit, so the four documents are always saved (and read) as a set.
   var pend={},waiters=[],timer=null;
@@ -986,29 +986,40 @@ async function flush(){
 }
 async function writeDirty(){
   if(!dbCol||!dirty.size)return;
-  // Always write the four documents together, all carrying the same generation id, so a reader can tell a complete backup from a half-written one.
-  NAMES.forEach(n=>dirty.add(n));
-  const names=[...dirty];dirty.clear();
-  const gen=nowMs()+'-'+uid(),bodies={};
-  names.forEach(n=>{const b=JSON.parse(JSON.stringify(docBody[n]()));b.gen=gen;bodies[n]=b});
-  try{
-    await Promise.all(names.map(n=>withTimeout(dbCol.doc(n).set(bodies[n]),15000)));
-    // Read every document back: "Backed up" only shows once the cloud really holds this exact write.
-    for(const n of names){
-      const want=canon(bodies[n]);
-      let ok=false;
-      for(let i=0;i<3&&!ok;i++){
-        if(i)await new Promise(r=>setTimeout(r,700*i));
-        const snap=await withTimeout(dbCol.doc(n).get({fresh:true}),15000);
-        const d=snap.exists?snap.data():null;
-        ok=!!d&&canon(JSON.parse(JSON.stringify(d)))===want;
+  for(let attempt=0;attempt<5;attempt++){
+    // Always write the four documents together, all carrying the same generation id, so a reader can tell a complete backup from a half-written one.
+    NAMES.forEach(n=>dirty.add(n));
+    const names=[...dirty];dirty.clear();
+    const gen=nowMs()+'-'+uid(),bodies={};
+    names.forEach(n=>{const b=JSON.parse(JSON.stringify(docBody[n]()));b.gen=gen;bodies[n]=b});
+    try{
+      await Promise.all(names.map(n=>withTimeout(dbCol.doc(n).set(bodies[n]),15000)));
+      // Read every document back: "Backed up" only shows once the cloud really holds this exact write.
+      for(const n of names){
+        const want=canon(bodies[n]);
+        let ok=false;
+        for(let i=0;i<3&&!ok;i++){
+          if(i)await new Promise(r=>setTimeout(r,700*i));
+          const snap=await withTimeout(dbCol.doc(n).get({fresh:true}),15000);
+          const d=snap.exists?snap.data():null;
+          ok=!!d&&canon(JSON.parse(JSON.stringify(d)))===want;
+        }
+        if(!ok)throw new Error('the cloud copy of '+n+' does not match yet');
       }
-      if(!ok)throw new Error('the cloud copy of '+n+' does not match yet');
+    }catch(e){
+      names.forEach(n=>dirty.add(n));
+      // Another device saved first: read what it wrote, merge it with ours, and write again. Never replay the old snapshot.
+      if(e&&(e.conflict||/conflict/i.test(e.message||''))&&attempt<4){
+        try{const r=await mergeCloud();markDirty(r)}catch(e2){failed(e2);return}
+        continue;
+      }
+      failed(e);return;
     }
-  }catch(e){names.forEach(n=>dirty.add(n));failed(e);return}
-  retryN=0;D.err='';D.okAt=nowMs();
-  setSync('synced');
-  if(tab==='more')render();
+    retryN=0;D.err='';D.okAt=nowMs();
+    setSync('synced');
+    if(tab==='more')render();
+    return;
+  }
 }
 const byId=(p,q)=>p.id<q.id?-1:p.id>q.id?1:0;
 function mergeItems(local,remote,del,dedupe){
