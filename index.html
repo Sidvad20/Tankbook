@@ -417,8 +417,8 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
   var dl={save:async function(o){var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
   window.claude={use:async function(n){if(n==='downloads')return dl;if(cfg&&n==='db')return db;if(cfg&&n==='user')return{id:async function(){return 'me'}};return null}};
   window.TB_WEB=true;
-  window.TB_MORE=function(){
-    var h='<div class="sec-title">GitHub backup</div><div class="card">';
+  window.TB_MORE=function(status){
+    var h='<div class="sec-title">Sync</div>'+(cfg?status:'')+'<div class="card" style="margin-top:12px">';
     if(cfg)h+='<p class="hint" style="margin:0 0 10px">Syncing to <b>'+cfg.repo.replace(/</g,'&lt;')+'</b>. Your data is stored in that private repo and shared between your phones.</p><button class="btn danger" data-act="gh-off" type="button">Disconnect</button>';
     else h+='<p class="hint" style="margin:0 0 10px">Optional. Paste a private repo name and a fine-grained token (Contents: read and write on that repo only) to back up and sync across phones.</p><label class="fld"><span>Repository</span><input id="gh-repo" placeholder="your-name/tankbook-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label><label class="fld"><span>Token</span><input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label><p class="hint" id="gh-msg" style="margin:6px 0"></p><button class="btn pri" data-act="gh-on" type="button">Connect</button>';
     return h+'</div>';
@@ -705,6 +705,7 @@ let S=defaultState();
 let PAL='auto';
 try{const q=localStorage.getItem('tankbook.pal2');if(q==='petrol'||q==='classic'||q==='ember'||q==='auto')PAL=q}catch(e){}
 function carPal(){try{const vs_=S.meta.vehicles,i=vs_.findIndex(x=>x.id===S.meta.active);return (i===1||(vs_[i]&&vs_[i].id==='swift'))?'swift':'seltos'}catch(e){return 'seltos'}}
+if(window.TB_WEB)PAL='auto';
 function applyPal(){const r=document.documentElement;const p=PAL==='auto'?carPal():PAL;if(p==='classic')r.removeAttribute('data-pal');else r.setAttribute('data-pal',p);try{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()}catch(e){}}
 applyPal();
 let swapNext=false,addCat=null,addCredit=false;
@@ -1534,8 +1535,8 @@ function viewMore(){
        '<button class="btn sm ghost" data-act="veh-edit" data-id="'+esc(v.id)+'" type="button">Edit</button></div>';
   });
   h+='</div><button class="btn" data-act="veh-edit" data-id="new" type="button">Add a vehicle</button>';
-  h+=(window.TB_MORE?window.TB_MORE():'');
-  h+='<div class="sec-title">Appearance</div><div class="card"><div class="seg" role="group" aria-label="Colour scheme">'+[['auto','By car'],['ember','Ember'],['petrol','Petrol'],['classic','Classic']].map(x=>'<button type="button" data-act="pal" data-p="'+x[0]+'" aria-pressed="'+(PAL===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
+  h+=(window.TB_MORE?window.TB_MORE(syncCard()):'');
+  if(!window.TB_WEB)h+='<div class="sec-title">Appearance</div><div class="card"><div class="seg" role="group" aria-label="Colour scheme">'+[['auto','By car'],['ember','Ember'],['petrol','Petrol'],['classic','Classic']].map(x=>'<button type="button" data-act="pal" data-p="'+x[0]+'" aria-pressed="'+(PAL===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   h+='<div class="sec-title">Your data</div><div class="card"><div class="btns-row">'+
     '<button class="btn" data-act="export-json" type="button">Full backup (JSON)</button>'+
     '<button class="btn" data-act="export-fills" type="button">Fill-ups (CSV)</button>'+
@@ -1543,14 +1544,14 @@ function viewMore(){
     '<div class="divider" style="margin:14px 0"></div>'+
     '<button class="btn" data-act="import" type="button">Import from Fuelio or a backup</button>'+
     '<p class="hint" style="margin-top:10px">'+(syncState==='local'?'Entries are saved on this device. Export a backup now and then, because clearing Safari data erases them.':'Entries are saved on this device and in this page’s private storage tied to your Claude account. A JSON backup is still a good idea.')+'</p></div>';
-  h+='<div class="sec-title">Sync status</div>'+syncCard();
+  if(!window.TB_WEB)h+='<div class="sec-title">Sync status</div>'+syncCard();
   h+='<div class="sec-title">Danger zone</div><div class="card"><button class="btn danger" data-act="erase" type="button">Erase all data</button></div></div>';
   return h;
 }
 
 function render(){
   const v=veh();applyPal();
-  {const vp=$('#vpill');if(vp){const n=S.meta.vehicles.length;vp.hidden=n<2;const w=String(v.name||'').trim().split(/\s+/);$('#vpname').textContent=w[w.length-1]||v.name}}
+  {const vp=$('#vpill');if(vp){const n=S.meta.vehicles.length;vp.hidden=n<2||!!window.TB_WEB;const w=String(v.name||'').trim().split(/\s+/);$('#vpname').textContent=w[w.length-1]||v.name}}
   $('#vehname').textContent=v.name;
   $('#tabs').innerHTML=[['overview','Overview'],['trends','Trends'],['log','Log'],['trips','Trips'],['more','More']].map(t=>
     '<button type="button" data-act="tab" data-tab="'+t[0]+'"'+(tab===t[0]?' aria-current="page"':'')+'><span class="ic">'+ICON[t[0]]+'</span>'+t[1]+'</button>').join('');
