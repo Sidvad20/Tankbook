@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#060a08"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Tankbook">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<script src="ocr/scan.js"></script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
 <style>:root{color-scheme:light;box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Tankbook</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -314,6 +314,29 @@ html,body{overflow-x:hidden}
 .vpill[hidden]{display:none}
 main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 
+/* ---- calendar and print report ---- */
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;text-align:center}
+.calh{font-size:11px;color:var(--ink2);padding:2px 0}
+.cald{background:none;border:1px solid transparent;border-radius:12px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink2);font-size:14px;padding:2px}
+.cald:disabled{opacity:.55}
+.cald.has{color:var(--ink);background:var(--surface);border-color:var(--line)}
+.cald.today{border-color:var(--acc)}
+.cald.sel{background:var(--acc-wash);border-color:var(--acc);color:var(--acc)}
+.cald i{display:flex;gap:3px;height:6px}
+.dotf,.dote{display:inline-block;width:6px;height:6px;border-radius:50%}
+.dotf{background:var(--acc)}.dote{background:#e8a33d}
+#printroot{display:none}
+@media print{
+  body>*:not(#printroot){display:none!important}
+  #printroot{display:block!important;color:#111;background:#fff;font:12px/1.4 -apple-system,Helvetica,Arial,sans-serif;padding:0}
+  html,body{background:#fff!important}
+  #printroot h1{font-size:20px;margin:0 0 2px}#printroot h2{font-size:14px;margin:16px 0 6px}
+  #printroot .rsub{color:#666;margin:0 0 12px}
+  #printroot table{width:100%;border-collapse:collapse}
+  #printroot .rt th,#printroot .rt td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}
+  #printroot .rsum td{padding:3px 6px}
+}
+
 /* ---- opening animation (first load only; tab switches get a soft fade) ---- */
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -393,6 +416,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
   }}}}};
   var dl={save:async function(o){var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
   window.claude={use:async function(n){if(n==='downloads')return dl;if(cfg&&n==='db')return db;if(cfg&&n==='user')return{id:async function(){return 'me'}};return null}};
+  window.TB_WEB=true;
   window.TB_MORE=function(){
     var h='<div class="sec-title">GitHub backup</div><div class="card">';
     if(cfg)h+='<p class="hint" style="margin:0 0 10px">Syncing to <b>'+cfg.repo.replace(/</g,'&lt;')+'</b>. Your data is stored in that private repo and shared between your phones.</p><button class="btn danger" data-act="gh-off" type="button">Disconnect</button>';
@@ -1210,7 +1234,7 @@ function viewTrends(){
   const rows=computeFills(vf()),exps=vs();
   if(!rows.length&&!exps.length)return '<div class="stack"><div class="card empty">'+ART+'<h2>Charts appear here</h2><p>Log a few fill-ups and your mileage, spending and fuel price trends will show up.</p><div class="btns"><button class="btn pri" data-act="add" type="button">Add a fill-up</button></div></div></div>';
   const s=summarize(rows,exps,todayIso());
-  let h='<div class="stack">';
+  let h='<div class="stack">'+calCard();
   // mileage
   const valid=rows.filter(r=>r.kmpl!=null).slice(-24);
   h+='<div class="card"><h2>Mileage per fill-up</h2><div class="sub">km per litre, full tank to full tank.'+(s.avgKmpl!=null?' The grey line is your average, '+fmtN(s.avgKmpl,1)+'.':'')+' Tap or drag the chart to read a value.</div>';
@@ -1284,6 +1308,114 @@ function syncCard(){
     row('In the cloud',cloud)+
     (D.err?row('Last error',D.err,true):'')+
     '<div style="padding:8px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn pri" data-act="sync-now" type="button">Back up now</button><button class="btn" data-act="export-json" type="button">Download backup</button></div></div>';
+}
+
+/* ---------- photo scan: reading pump displays, bills and odometers (web app only) ---------- */
+function parsePump(text){
+  const out={};
+  const t=String(text||'').replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0').replace(/,(?=\d{1,2}\b)/g,'.');
+  const nums=[];
+  (t.match(/\d[\d ]{0,6}\.\d{1,2}|\d{2,6}/g)||[]).forEach(x=>{const v=parseFloat(x.replace(/ /g,''));if(isFinite(v)&&v>0)nums.push(v)});
+  const u=nums.filter((v,i)=>nums.indexOf(v)===i);
+  // The three pump numbers satisfy amount = litres x rate. Find that triple.
+  let best=null;
+  u.forEach(a=>u.forEach(l=>u.forEach(r=>{
+    if(a===l||l===r||a===r)return;
+    if(l<1||l>150||r<60||r>220||a<50)return;
+    const err=Math.abs(a-l*r);
+    if(err<=Math.max(1.2,a*0.006)&&(!best||err<best.err))best={a,l,r,err};
+  })));
+  if(best){out.total=best.a;out.l=best.l;out.ppl=best.r;return out}
+  // Fall back to labels such as Volume, Rate, Amount.
+  t.split(/\n/).forEach(line=>{
+    const n=(line.match(/\d+(?:\.\d{1,2})?/g)||[]).map(Number)[0];if(n==null)return;
+    if(/litre|ltr|volume|qty|quantity/i.test(line)&&n>=1&&n<=150&&out.l==null)out.l=n;
+    else if(/rate|price|per\s*l/i.test(line)&&n>=60&&n<=220&&out.ppl==null)out.ppl=n;
+    else if(/amount|total|sale|rs\b|₹|inr/i.test(line)&&n>=50&&out.total==null)out.total=n;
+  });
+  if(out.l==null&&out.total>0&&out.ppl>0)out.l=Math.round(out.total/out.ppl*100)/100;
+  if(out.ppl==null&&out.total>0&&out.l>0)out.ppl=Math.round(out.total/out.l*100)/100;
+  return out;
+}
+function parseOdo(text,lastOdo){
+  const t=String(text||'').replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0');
+  const c=(t.match(/\d{4,7}/g)||[]).map(Number).filter(v=>v>=1000);
+  if(!c.length)return null;
+  if(lastOdo>0){const near=c.filter(v=>v>=lastOdo-5&&v<=lastOdo+4000).sort((a,b)=>a-b);if(near.length)return near[0]}
+  return c.sort((a,b)=>String(b).length-String(a).length||b-a)[0];
+}
+function scanPhoto(mode){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=async()=>{
+    const file=inp.files&&inp.files[0];if(!file)return;
+    const msg=$('#scan-msg');const say=x=>{const m=$('#scan-msg');if(m)m.textContent=x};
+    say('Reading the photo… the first time takes a few seconds.');
+    try{
+      const text=await window.TB_SCAN(file);
+      const setv=(id,v)=>{const el=$('#'+id);if(el&&v!=null&&isFinite(v))el.value=v};
+      if(mode==='odo'){
+        const rows=computeFills(vf()),lastO=Math.max(rows.length?rows[rows.length-1].odo:0,lastOdoReading()||0);
+        const o=parseOdo(text,lastO);
+        if(o==null)return say('Could not read an odometer number. Try a closer, straighter photo or type it.');
+        setv('f-odo',o);say('Odometer read as '+fmtN(o,0)+' km. Check it, then save.');
+      }else{
+        const r=parsePump(text),got=[];
+        if(r.l!=null){setv('f-l',r.l);got.push(fmtN(r.l,2)+' L')}
+        if(r.ppl!=null){setv('f-ppl',r.ppl);got.push(inr(r.ppl,2)+'/L')}
+        if(r.total!=null){setv('f-total',r.total);got.push(inr(r.total,2))}
+        if(!got.length)return say('Could not read the numbers. Try a closer photo with the display filling the frame, or type them.');
+        say('Read '+got.join(', ')+'. Check them against the pump, then add the odometer and save.');
+      }
+    }catch(e){say('Scanning did not work here. Type the numbers instead.')}
+  };
+  inp.click();
+}
+/* ---------- calendar and reports ---------- */
+let calMonth=todayIso().slice(0,7),calDay=null;
+function calCard(){
+  const v=veh(),fills=vf(),exps=ve();
+  const [y,m]=calMonth.split('-').map(Number);
+  const first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),lead=(first.getDay()+6)%7;
+  const byDay={};
+  fills.forEach(f=>{if(f.date.slice(0,7)===calMonth)(byDay[f.date]=byDay[f.date]||{f:[],e:[]}).f.push(f)});
+  exps.forEach(e=>{if(e.date.slice(0,7)===calMonth)(byDay[e.date]=byDay[e.date]||{f:[],e:[]}).e.push(e)});
+  const mf=fills.filter(f=>f.date.slice(0,7)===calMonth),me=exps.filter(e=>e.date.slice(0,7)===calMonth&&e.kind!=='credit');
+  const fuel=mf.reduce((a,f)=>a+f.total,0),other=me.reduce((a,e)=>a+e.amount,0),lit=mf.reduce((a,f)=>a+f.l,0);
+  let h='<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><button class="btn sm ghost" data-act="cal-prev" type="button" aria-label="Previous month">‹</button><h2 style="margin:0">'+MONTHS_LONG[m-1]+' '+y+'</h2><button class="btn sm ghost" data-act="cal-next" type="button" aria-label="Next month">›</button></div>';
+  h+='<div class="sub" style="margin-top:6px">'+inr(fuel+other,0)+' spent · fuel '+inr(fuel,0)+' · other '+inr(other,0)+(lit>0?' · '+fmtN(lit,1)+' L':'')+'</div>';
+  h+='<div class="calg">'+['M','T','W','T','F','S','S'].map(d=>'<span class="calh">'+d+'</span>').join('');
+  for(let i=0;i<lead;i++)h+='<span></span>';
+  for(let d=1;d<=days;d++){
+    const iso=calMonth+'-'+String(d).padStart(2,'0'),b=byDay[iso];
+    h+='<button type="button" class="cald'+(b?' has':'')+(calDay===iso?' sel':'')+(iso===todayIso()?' today':'')+'" data-act="cal-day" data-d="'+iso+'"'+(b?'':' disabled')+' aria-label="'+iso+(b?', '+(b.f.length?'fill-up ':'')+(b.e.length?'expense':''):'')+'"><span>'+d+'</span><i>'+(b&&b.f.length?'<b class="dotf"></b>':'')+(b&&b.e.length?'<b class="dote"></b>':'')+'</i></button>';
+  }
+  h+='</div><div class="sub" style="margin-top:8px"><b class="dotf"></b> fill-up &nbsp; <b class="dote"></b> expense</div>';
+  if(calDay&&byDay[calDay]){
+    const b=byDay[calDay];
+    h+='<div style="margin-top:10px">'+b.f.map(f=>'<button class="row" type="button" data-act="edit" data-kind="fill" data-id="'+esc(f.id)+'"><span class="mid"><b>Fill-up · '+fmtN(f.l,2)+' L</b><small>'+fmtDate(f.date)+' · '+fmtN(f.odo,0)+' km</small></span><span class="amt">'+inr(f.total,0)+'</span></button>').join('')+b.e.map(e=>'<button class="row" type="button" data-act="edit" data-kind="exp" data-id="'+esc(e.id)+'"><span class="mid"><b>'+esc(e.cat)+(e.kind==='credit'?' (money in)':'')+'</b><small>'+esc(e.note||'')+'</small></span><span class="amt">'+(e.kind==='credit'?'+':'')+inr(e.amount,0)+'</span></button>').join('')+'</div>';
+  }
+  if(window.TB_WEB)h+='<div class="btns-row" style="margin-top:12px"><button class="btn" data-act="print-month" type="button">Month report (PDF)</button><button class="btn" data-act="print-all" type="button">Full report (PDF)</button></div>';
+  return h+'</div>';
+}
+const MONTHS_LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function reportHtml(period){
+  const v=veh(),all=period==='all',ym=calMonth;
+  const inP=x=>all||x.date.slice(0,7)===ym;
+  const rows=computeFills(vf()).filter(inP),exps=ve().filter(inP).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  const spend=exps.filter(e=>e.kind!=='credit');
+  const fuel=rows.reduce((a,r)=>a+r.total,0),other=spend.reduce((a,e)=>a+e.amount,0),lit=rows.reduce((a,r)=>a+r.l,0);
+  const valid=rows.filter(r=>r.kmpl!=null),avg=valid.length?valid.reduce((a,r)=>a+r.kmpl,0)/valid.length:null;
+  const title=all?'All time':MONTHS_LONG[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
+  const tr=a=>'<tr>'+a.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
+  return '<h1>'+esc(v.name)+' · '+title+'</h1><p class="rsub">Tankbook report, '+fmtDate(todayIso())+'</p>'+
+    '<table class="rsum">'+tr(['Total spent','<b>'+inr(fuel+other,0)+'</b>'])+tr(['Fuel',inr(fuel,0)+' · '+fmtN(lit,1)+' L'])+tr(['Other costs',inr(other,0)])+tr(['Average mileage',avg!=null?fmtN(avg,1)+' km/l':'n/a'])+tr(['Fill-ups',String(rows.length)])+'</table>'+
+    '<h2>Fill-ups</h2><table class="rt"><tr><th>Date</th><th>Odometer</th><th>Litres</th><th>₹/L</th><th>Total</th><th>km/l</th></tr>'+rows.map(r=>tr([fmtDate(r.date),fmtN(r.odo,0),fmtN(r.l,2),fmtN(r.ppl,2),inr(r.total,0),r.kmpl!=null?fmtN(r.kmpl,1):''])).join('')+'</table>'+
+    '<h2>Expenses</h2><table class="rt"><tr><th>Date</th><th>Type</th><th>Note</th><th>Amount</th></tr>'+exps.map(e=>tr([fmtDate(e.date),esc(e.cat)+(e.kind==='credit'?' (in)':''),esc(e.note||''),(e.kind==='credit'?'+':'')+inr(e.amount,0)])).join('')+'</table>';
+}
+function printReport(period){
+  let r=$('#printroot');if(!r){r=document.createElement('div');r.id='printroot';document.body.appendChild(r)}
+  r.innerHTML=reportHtml(period);
+  setTimeout(()=>{try{window.print()}catch(e){toast('Printing is not available here')}},60);
 }
 /* ---------- odometer and trips ---------- */
 function readingsAll(){
@@ -1448,8 +1580,9 @@ function sw(id,label,sub,on){return '<label class="sw"><span>'+label+(sub?'<smal
 function fillForm(f){
   const rows=computeFills(vf());
   const last=rows.length?rows[rows.length-1]:null;
-  const d=f||{date:todayIso(),odo:'',l:'',ppl:last&&last.ppl?last.ppl:'',total:'',full:true,missed:false,station:'',grade:last&&last.grade?last.grade:'',note:''};
-  return '<div class="two">'+fld('Date','f-date',d.date,'type="date"')+fld('Odometer (km)','f-odo',d.odo,'inputmode="decimal" placeholder="'+(last?fmtN(last.odo,0):'e.g. 12450')+'"')+'</div>'+
+  const d=f||{date:todayIso(),odo:'',l:'',ppl:last&&last.ppl?last.ppl:'',total:'',full:true,missed:false,station:last&&last.station?last.station:'',grade:last&&last.grade?last.grade:'',note:''};
+  const scanBar=(!f&&window.TB_SCAN)?'<div class="two" style="margin-bottom:6px"><button class="btn" data-act="scan-pump" type="button">Scan pump or bill</button><button class="btn" data-act="scan-odo" type="button">Scan odometer</button></div><p class="hint" id="scan-msg" style="margin:0 0 8px">Take or pick a photo. Check the numbers before saving.</p>':'';
+  return scanBar+'<div class="two">'+fld('Date','f-date',d.date,'type="date"')+fld('Odometer (km)','f-odo',d.odo,'inputmode="decimal" placeholder="'+(last?fmtN(last.odo,0):'e.g. 12450')+'"')+'</div>'+
     '<div class="three">'+fld('Litres','f-l',d.l,'inputmode="decimal" placeholder="0.00"')+fld('₹ per litre','f-ppl',d.ppl,'inputmode="decimal" placeholder="0.00"')+fld('Total ₹','f-total',d.total||(d.l&&d.ppl?r2(d.l*d.ppl):''),'inputmode="decimal" placeholder="0"')+'</div>'+
     sw('f-full','Full tank','Fill to the brim so mileage can be measured',d.full)+
     sw('f-missed','Missed a fill-up before this','Turn on if you forgot to log an earlier fill',d.missed)+
@@ -1690,6 +1823,12 @@ document.addEventListener('click',function(ev){
     case 'save-bal':saveBal();break;
     case 'year':yearSel=t.dataset.y;render();break;
     case 'veh-menu':openVehMenu();break;
+    case 'scan-pump':scanPhoto('pump');break;
+    case 'scan-odo':scanPhoto('odo');break;
+    case 'cal-prev':case 'cal-next':{const[yy,mm]=calMonth.split('-').map(Number),d=new Date(yy,mm-1+(act==='cal-next'?1:-1),1);calMonth=isoOf(d).slice(0,7);calDay=null;render();break}
+    case 'cal-day':calDay=calDay===t.dataset.d?null:t.dataset.d;render();break;
+    case 'print-month':printReport('month');break;
+    case 'print-all':printReport('all');break;
     case 'veh-next':{const vs_=S.meta.vehicles,i=vs_.findIndex(x=>x.id===S.meta.active),nx=vs_[(i+1)%vs_.length];if(nx&&nx.id!==S.meta.active){S.meta.active=nx.id;touch('fuel_meta');render();window.scrollTo(0,0);toast(nx.name)}break}
     case 'pick-veh':S.meta.active=id;touch('fuel_meta');closeSheet();render();break;
     case 'veh-edit':openVeh(id);break;
