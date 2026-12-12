@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#060a08"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Tankbook">
-<script src="ocr/scan.js"></script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<script src="ocr/scan.js"></script><script src="gdrive.js"></script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
 <style>:root{color-scheme:light;box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Tankbook</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -608,7 +608,7 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
     var h='<div class="sec-title">Sync</div>'+(cfg?status:'')+'<div class="card" style="margin-top:12px">';
     if(cfg)h+='<p class="hint" style="margin:0 0 10px">Syncing to <b>'+cfg.repo.replace(/</g,'&lt;')+'</b>. Your data is stored in that private repo and shared between your phones.</p><button class="btn danger" data-act="gh-off" type="button">Disconnect</button>';
     else h+='<p class="hint" style="margin:0 0 10px">Optional. Paste a private repo name and a fine-grained token (Contents: read and write on that repo only) to back up and sync across phones.</p><label class="fld"><span>Repository</span><input id="gh-repo" placeholder="your-name/tankbook-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label><label class="fld"><span>Token</span><input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label><p class="hint" id="gh-msg" style="margin:6px 0"></p><button class="btn pri" data-act="gh-on" type="button">Connect</button>';
-    return h+'</div>';
+    return h+'</div>'+(window.TB_GD?window.TB_GD.card():'');
   };
   document.addEventListener('click',async function(e){
     var b=e.target.closest&&e.target.closest('[data-act="gh-on"],[data-act="gh-off"]');if(!b)return;
