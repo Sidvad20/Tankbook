@@ -1000,8 +1000,8 @@ function mergeItems(local,remote,del,dedupe){
 function mergeVehicles(local,remote,del){
   // Vehicles merge one by one: the most recently edited copy of each vehicle wins, so edits to different vehicles never overwrite each other.
   const m=new Map(),order=[];
-  (remote||[]).forEach(v=>{m.set(v.id,v);order.push(v.id)});
-  (local||[]).forEach(v=>{const y=m.get(v.id);if(!y){order.push(v.id);m.set(v.id,v)}else if((v.u||0)>(y.u||0))m.set(v.id,v)});
+  // Repeated ids (damaged or very old cloud data) collapse to the most recently edited copy; the next sync writes the cleaned list back.
+  (remote||[]).concat(local||[]).forEach(v=>{if(!v||v.id==null)return;const y=m.get(v.id);if(!y){order.push(v.id);m.set(v.id,v)}else if((v.u||0)>(y.u||0))m.set(v.id,v)});
   return order.map(id=>m.get(id)).filter(v=>{const d=del[v.id];return !(d&&d>=(v.u||0))});
 }
 // The database hands objects back with keys in a different order, so compare with a key-sorted form.
@@ -2046,7 +2046,8 @@ function openImport(){
     '<button class="btn pri" data-act="imp-preview" type="button">Preview</button><div id="imp-out"></div>');
 }
 function checkBackup(j){
-  const isD=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s));
+  const isD=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const y=+s.slice(0,4),m=+s.slice(5,7),d=+s.slice(8,10),t=new Date(Date.UTC(y,m-1,d));return y>=1990&&y<=2100&&t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d};
+  const blank=v=>v==null||v==='';
   const fin=v=>typeof v==='number'&&isFinite(v);
   if(!j||typeof j!=='object'||Array.isArray(j))return 'This is not a Tankbook backup.';
   for(const k of ['vehicles','fills','expenses','odos','trips'])if(j[k]!=null&&!Array.isArray(j[k]))return 'The "'+k+'" part of this backup is not a list.';
@@ -2057,6 +2058,11 @@ function checkBackup(j){
     if(!v||typeof v!=='object'||typeof v.id!=='string'||!v.id)return 'Vehicle '+(i+1)+' has no id.';
     if(vids.has(v.id))return 'Vehicle '+(i+1)+' repeats an id.';
     if(typeof v.name!=='string'||!v.name.trim())return 'Vehicle '+(i+1)+' has no name.';
+    if(v.fuel!=null&&typeof v.fuel!=='string')return 'Vehicle '+(i+1)+' has an invalid fuel type.';
+    if(!blank(v.tank)&&!(fin(v.tank)&&v.tank>0&&v.tank<1000))return 'Vehicle '+(i+1)+' has an invalid tank size.';
+    if(!blank(v.svcKm)&&!(fin(v.svcKm)&&v.svcKm>0))return 'Vehicle '+(i+1)+' has an invalid service interval.';
+    for(const f of ['insDate','pucDate','svcDate'])if(!blank(v[f])&&!isD(v[f]))return 'Vehicle '+(i+1)+' has an invalid '+({insDate:'insurance',pucDate:'PUC',svcDate:'service'})[f]+' date.';
+    if(v.tagBal!=null&&(typeof v.tagBal!=='object'||!fin(v.tagBal.amt)||!isD(v.tagBal.date)))return 'Vehicle '+(i+1)+' has an invalid FASTag balance.';
     vids.add(v.id)}
   const base=(x,w,i)=>{
     if(!x||typeof x!=='object'||Array.isArray(x))return w+' '+(i+1)+' is not a record.';
@@ -2110,7 +2116,9 @@ function doImport(){
   if(pending.type==='json'){
     const j=pending.j,bad=checkBackup(j);
     if(bad){toast(bad);return}
-    try{localStorage.setItem('tankbook.prev',JSON.stringify(snapshotNow()))}catch(e){}
+    {let saved=false;
+      try{const s=JSON.stringify(snapshotNow());localStorage.setItem('tankbook.prev',s);saved=localStorage.getItem('tankbook.prev')===s}catch(e){}
+      if(!saved){try{localStorage.removeItem('tankbook.prev')}catch(e){}toast('Could not keep a copy of your current data, so nothing was restored. Download a backup first.');return}}
     restoreFrom(j);
     closeSheet();render();toast('Backup restored. You can undo this in More.');
   }else{
