@@ -807,7 +807,7 @@ function parseFuelio(text,mode){
   }
   return res;
 }
-const GRADES=['Regular','Premium','Other'];
+const GRADES=['Regular','Premium','E20','Other'];
 
 function tripCost(o){
   const km=Number(o.km),kmpl=Number(o.kmpl),ppl=Number(o.ppl);
@@ -1414,7 +1414,7 @@ function plazaOf(e){const p=String(e.note||'').split(' · ');return p[0]==='FAST
 function tagBalance(list,v){
   if(!v||!v.tagBal||!(v.tagBal.date))return null;
   const b=v.tagBal;let amt=Number(b.amt)||0;
-  list.forEach(e=>{if(e.date>b.date)amt+=isCredit(e)?e.amount:-e.amount});
+  list.forEach(e=>{if(e.date<=b.date)return;if(isCredit(e))amt+=e.amount;else if(/^FASTag\b/.test(e.note||''))amt-=e.amount});
   return amt;
 }
 function tollCard(all,today){
@@ -1444,7 +1444,7 @@ function tollCard(all,today){
 function openBal(){
   const v=veh(),b=v.tagBal||{amt:'',date:todayIso()};
   openSheet('<div class="sheet-h"><h2>FASTag balance</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
-    '<p class="hint">Enter the balance shown in your FASTag app. Tankbook then adds recharges and subtracts tolls after that date.</p>'+
+    '<p class="hint">Enter the balance shown in your FASTag app. Tankbook then adds recharges and subtracts FASTag charges (notes starting with FASTag) after that date.</p>'+
     '<div class="two">'+fld('Balance ₹','b-amt',b.amt,'inputmode="decimal" placeholder="0"')+fld('As of','b-date',b.date,'type="date"')+'</div>'+
     '<p class="err" id="f-err" role="alert"></p>'+
     '<button class="btn pri" data-act="save-bal" type="button">Save</button>');
@@ -1632,7 +1632,7 @@ function syncCard(){
 /* ---------- photo scan: reading pump displays, bills and odometers (web app only) ---------- */
 function parsePump(text){
   const out={};
-  const t=String(text||'').replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0').replace(/,(?=\d{1,2}\b)/g,'.');
+  const t=String(text||'').replace(/[Oo](?=\d)/g,'0').replace(/(\d)([Oo]+)/g,(m,a,b)=>a+'0'.repeat(b.length)).replace(/,(?=\d{1,2}\b)/g,'.');
   const nums=[];
   (t.match(/\d[\d ]{0,6}\.\d{1,2}|\d{2,6}/g)||[]).forEach(x=>{const v=parseFloat(x.replace(/ /g,''));if(isFinite(v)&&v>0)nums.push(v)});
   const u=nums.filter((v,i)=>nums.indexOf(v)===i);
@@ -1657,7 +1657,7 @@ function parsePump(text){
   return out;
 }
 function parseOdo(text,lastOdo){
-  const t=String(text||'').replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0');
+  const t=String(text||'').replace(/[Oo](?=\d)/g,'0').replace(/(\d)([Oo]+)/g,(m,a,b)=>a+'0'.repeat(b.length));
   const c=(t.match(/\d{4,7}/g)||[]).map(Number).filter(v=>v>=1000);
   if(!c.length)return null;
   if(lastOdo>0){const near=c.filter(v=>v>=lastOdo-5&&v<=lastOdo+4000).sort((a,b)=>a-b);if(near.length)return near[0]}
@@ -1751,7 +1751,7 @@ function reportHtml(period){
   const rows=computeFills(vf()).filter(inP),exps=ve().filter(inP).slice().sort((a,b)=>a.date.localeCompare(b.date));
   const spend=exps.filter(e=>e.kind!=='credit');
   const fuel=rows.reduce((a,r)=>a+r.total,0),other=spend.reduce((a,e)=>a+e.amount,0),lit=rows.reduce((a,r)=>a+r.l,0);
-  const valid=rows.filter(r=>r.kmpl!=null),avg=valid.length?valid.reduce((a,r)=>a+r.kmpl,0)/valid.length:null;
+  const valid=rows.filter(r=>r.kmpl!=null),vl=sum(valid,r=>r.segL),avg=vl>0?sum(valid,r=>r.dist)/vl:null;
   const title=all?'All time':MONTHS_LONG[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
   const tr=a=>'<tr>'+a.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
   return '<h1>'+esc(v.name)+' · '+title+'</h1><p class="rsub">Tankbook report, '+fmtDate(todayIso())+'</p>'+
@@ -1935,7 +1935,7 @@ function fitSheet(){
   if(kb>80){sh.style.bottom=kb+'px';sh.style.maxHeight=Math.round(vv.height*0.94)+'px'}
   else{sh.style.bottom='';sh.style.maxHeight=''}
 }
-function closeSheet(){addCat=null;addCredit=false;$('#layer').innerHTML='';document.body.style.overflow=''}
+function closeSheet(){addCat=null;addCredit=false;odoConfirm=null;$('#layer').innerHTML='';document.body.style.overflow=''}
 function fld(label,id,val,attrs){return '<label class="fld"><span>'+label+'</span><input id="'+id+'" value="'+esc(val==null?'':val)+'" '+(attrs||'')+'></label>'}
 function sw(id,label,sub,on){return '<label class="sw"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><input id="'+id+'" type="checkbox"'+(on?' checked':'')+'></label>'}
 function fillForm(f){
@@ -1947,7 +1947,7 @@ function fillForm(f){
     '<div class="three">'+fld('Litres','f-l',d.l,'inputmode="decimal" placeholder="0.00"')+fld('₹ per litre','f-ppl',d.ppl,'inputmode="decimal" placeholder="0.00"')+fld('Total ₹','f-total',d.total||(d.l&&d.ppl?r2(d.l*d.ppl):''),'inputmode="decimal" placeholder="0"')+'</div>'+
     sw('f-full','Full tank','Fill to the brim so mileage can be measured',d.full)+
     sw('f-missed','Missed a fill-up before this','Turn on if you forgot to log an earlier fill',d.missed)+
-    '<div class="two"><label class="fld"><span>Fuel grade</span><select id="f-grade"><option value="">Not set</option>'+GRADES.map(g=>'<option'+(g===d.grade?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+
+    '<div class="two"><label class="fld"><span>Fuel grade</span><select id="f-grade"><option value="">Not set</option>'+(d.grade&&GRADES.indexOf(d.grade)<0?[d.grade].concat(GRADES):GRADES).map(g=>'<option'+(g===d.grade?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+
     fld('Station (optional)','f-station',d.station,'placeholder="Where?"')+'</div>'+
     fld('Note (optional)','f-note',d.note,'')+
     '<p class="err" id="f-err" role="alert"></p>';
@@ -1993,6 +1993,7 @@ const showErr=m=>{
   for(const id of ids){const f=document.getElementById(id);if(f){f.classList.add('bad');try{f.focus()}catch(x){}break}}
   toast(m);
 };
+let odoConfirm=null;
 function saveFill(id){
   const date=val('f-date'),odo=num(val('f-odo')),l=num(val('f-l'));
   let ppl=num(val('f-ppl')),total=num(val('f-total'));
@@ -2002,6 +2003,11 @@ function saveFill(id){
   if(!(total>0)&&ppl>0)total=ppl*l;
   if(!(ppl>0)&&total>0)ppl=total/l;
   if(!(total>0))return showErr('Enter the price per litre or the total amount.');
+  {const others=vf().filter(f=>f.id!==id);
+    if(others.some(f=>f.date===date&&f.odo===odo&&f.l===r2(l)))return showErr('This fill-up is already in your log.');
+    const bad=others.find(f=>(f.date<date&&f.odo>odo)||(f.date>date&&f.odo<odo)),ck=date+'|'+odo;
+    if(bad&&odoConfirm!==ck){odoConfirm=ck;return showErr('The odometer does not fit: '+fmtDate(bad.date)+' shows '+fmtN(bad.odo,0)+' km. Check it, or tap Save again to keep it.')}
+    odoConfirm=null}
   const body={date,odo,l:r2(l),ppl:r2(ppl),total:r2(total),full:chk('f-full'),missed:chk('f-missed'),station:val('f-station'),grade:val('f-grade'),note:val('f-note'),u:nowMs()};
   if(id){const f=S.fills.find(x=>x.id===id);if(f)Object.assign(f,body)}
   else S.fills.push(Object.assign({id:uid(),veh:veh().id},body));
@@ -2242,8 +2248,8 @@ document.addEventListener('click',function(ev){
     case 'print-month':printReport('month');break;
     case 'print-all':printReport('all');break;
     case 'print-year':printReport('year');break;
-    case 'veh-next':{const vs_=S.meta.vehicles,i=vs_.findIndex(x=>x.id===S.meta.active),nx=vs_[(i+1)%vs_.length];if(nx&&nx.id!==S.meta.active){S.meta.active=nx.id;touch('fuel_meta');render();window.scrollTo(0,0);toast(nx.name)}break}
-    case 'pick-veh':S.meta.active=id;touch('fuel_meta');closeSheet();swapNext=true;document.documentElement.style.setProperty('--dir',1);render();carWash();if(tab==='overview')countUp();break;
+    case 'veh-next':{const vs_=S.meta.vehicles,i=vs_.findIndex(x=>x.id===S.meta.active),nx=vs_[(i+1)%vs_.length];if(nx&&nx.id!==S.meta.active){S.meta.active=nx.id;persistLocal();render();window.scrollTo(0,0);toast(nx.name)}break}
+    case 'pick-veh':S.meta.active=id;persistLocal();closeSheet();swapNext=true;document.documentElement.style.setProperty('--dir',1);render();carWash();if(tab==='overview')countUp();break;
     case 'veh-edit':openVeh(id);break;
     case 'save-veh':saveVeh(id);break;
     case 'del-veh':
