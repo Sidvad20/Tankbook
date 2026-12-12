@@ -589,7 +589,7 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
     throw new Error('Another device was writing. Try again.');
   }
   var db={collection:function(){return{doc:function(name){return{
-    get:async function(){var f=await load(false),d=f.docs[name];return{exists:!!d,data:function(){return d}}},
+    get:async function(o){var f=await load(!!(o&&o.fresh)),d=f.docs[name];return{exists:!!d,data:function(){return d}}},
     set:function(body){var p=chain.then(function(){return put(name,body)});chain=p.catch(function(){});return p}
   }}}}};
   var dl={save:async function(o){var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
@@ -964,13 +964,19 @@ async function flush(){
   setSync('syncing');
   while(dirty.size){
     const name=dirty.values().next().value;dirty.delete(name);
-    const body=docBody[name]();
+    const body=JSON.parse(JSON.stringify(docBody[name]()));
     try{
       await withTimeout(dbCol.doc(name).set(body),15000);
       // Read it back: "Backed up" only shows once the cloud copy really holds this write.
-      const snap=await withTimeout(dbCol.doc(name).get(),15000);
-      const d=snap.exists?snap.data():null;
-      if(!d||(d.updatedAt||0)<body.updatedAt)throw new Error('read-back did not match for '+name);
+      const want=canon(body);
+      let ok=false;
+      for(let i=0;i<3&&!ok;i++){
+        if(i)await new Promise(r=>setTimeout(r,700*i));
+        const snap=await withTimeout(dbCol.doc(name).get({fresh:true}),15000);
+        const d=snap.exists?snap.data():null;
+        ok=!!d&&canon(JSON.parse(JSON.stringify(d)))===want;
+      }
+      if(!ok)throw new Error('the cloud copy of '+name+' does not match yet');
     }catch(e){dirty.add(name);failed(e);return}
   }
   retryN=0;D.err='';D.okAt=nowMs();
@@ -983,8 +989,20 @@ function mergeItems(local,remote,del,dedupe){
   (remote||[]).forEach(x=>m.set(x.id,x));
   (local||[]).forEach(x=>{const y=m.get(x.id);if(!y||(x.u||0)>=(y.u||0))m.set(x.id,x)});
   let out=[...m.values()].filter(x=>{const d=del[x.id];return !(d&&d>=(x.u||0))}).sort(byId);
-  if(dedupe){const seen=new Set();out=out.filter(x=>{const k=x.veh+'|'+x.date+'|'+x.odo+'|'+x.l;if(seen.has(k))return false;seen.add(k);return true})}
+  if(dedupe){
+    // Same vehicle, date, odometer and litres is one fill-up. Keep the most recently edited copy (ties go to the lower id, the same on every device).
+    const key=x=>x.veh+'|'+x.date+'|'+x.odo+'|'+x.l,best=new Map();
+    out.forEach(x=>{const k=key(x),y=best.get(k);if(!y||(x.u||0)>(y.u||0))best.set(k,x)});
+    out=out.filter(x=>best.get(key(x))===x);
+  }
   return out;
+}
+function mergeVehicles(local,remote,del){
+  // Vehicles merge one by one: the most recently edited copy of each vehicle wins, so edits to different vehicles never overwrite each other.
+  const m=new Map(),order=[];
+  (remote||[]).forEach(v=>{m.set(v.id,v);order.push(v.id)});
+  (local||[]).forEach(v=>{const y=m.get(v.id);if(!y){order.push(v.id);m.set(v.id,v)}else if((v.u||0)>(y.u||0))m.set(v.id,v)});
+  return order.map(id=>m.get(id)).filter(v=>{const d=del[v.id];return !(d&&d>=(v.u||0))});
 }
 // The database hands objects back with keys in a different order, so compare with a key-sorted form.
 // Otherwise every sync looked like a change and rewrote the cloud copy each time the app opened.
@@ -1007,8 +1025,9 @@ async function pull(){
   const fills=mergeItems(S.fills,fd&&fd.items,del,true),exps=mergeItems(S.expenses,ed&&ed.items,del,false);
   const odos=mergeItems(S.odos,jd&&jd.odos,del,false),trips=mergeItems(S.trips,jd&&jd.trips,del,false);
   const remoteMetaAt=md?(md.metaAt||md.updatedAt||0):0,localMetaAt=S.meta.metaAt||0;
-  let vehicles=S.meta.vehicles,active=S.meta.active,metaAt=localMetaAt;
-  if(md&&Array.isArray(md.vehicles)&&md.vehicles.length&&remoteMetaAt>localMetaAt){vehicles=md.vehicles;metaAt=remoteMetaAt}
+  const rv=(md&&Array.isArray(md.vehicles)?md.vehicles:[]).map(v=>Object.assign({},v,{u:v.u||remoteMetaAt})),lv=S.meta.vehicles.map(v=>Object.assign({},v,{u:v.u||localMetaAt}));
+  let vehicles=mergeVehicles(lv,rv,del),metaAt=Math.max(localMetaAt,remoteMetaAt);
+  if(!vehicles.length)vehicles=S.meta.vehicles;
   const changedLocal=ser(fills)!==ser(S.fills)||ser(exps)!==ser(S.expenses)||ser(odos)!==ser(S.odos)||ser(trips)!==ser(S.trips)||canon(vehicles)!==canon(S.meta.vehicles)||canon(del)!==canon(S.meta.del);
   S.fills=fills;S.expenses=exps;S.odos=odos;S.trips=trips;S.meta.vehicles=vehicles;S.meta.del=del;S.meta.metaAt=metaAt;
   if(md&&md.updatedAt&&md.updatedAt>S.meta.updatedAt)S.meta.updatedAt=md.updatedAt;
@@ -1377,7 +1396,7 @@ function saveBal(){
   const amt=num(val('b-amt')),date=val('b-date');
   if(!(amt>=0))return showErr('Enter the balance.');
   if(!date)return showErr('Pick a date.');
-  veh().tagBal={amt:r2(amt),date};S.meta.metaAt=nowMs();
+  veh().tagBal={amt:r2(amt),date};veh().u=nowMs();S.meta.metaAt=nowMs();
   touch('fuel_meta');closeSheet();render();toast('Balance saved');
 }
 const SVG_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
@@ -1820,12 +1839,13 @@ function viewMore(){
   h+=(window.TB_MORE?window.TB_MORE(syncCard()):'');
   if(!window.TB_WEB)h+='<div class="sec-title">Appearance</div><div class="card"><div class="seg" role="group" aria-label="Colour scheme">'+[['auto','By car'],['ember','Ember'],['petrol','Petrol'],['classic','Classic']].map(x=>'<button type="button" data-act="pal" data-p="'+x[0]+'" aria-pressed="'+(PAL===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   if(window.TB_WEB)h+='<div class="sec-title">Reports</div><div class="card"><button class="btn pri" data-act="print-year" type="button" style="width:100%">Yearly report card · '+esc(curYear())+' (PDF)</button><p class="hint" style="margin-top:10px">Opens the print sheet. Choose Save as PDF or share it from there.</p></div>';
+  let prevAt=0;try{const pv=JSON.parse(localStorage.getItem('tankbook.prev')||'null');if(pv&&pv.savedAt)prevAt=pv.savedAt}catch(e){}
   h+='<div class="sec-title">Your data</div><div class="card"><div class="btns-row">'+
     '<button class="btn" data-act="export-json" type="button">Full backup (JSON)</button>'+
     '<button class="btn" data-act="export-fills" type="button">Fill-ups (CSV)</button>'+
     '<button class="btn" data-act="export-exp" type="button">Expenses (CSV)</button></div>'+
     '<div class="divider" style="margin:14px 0"></div>'+
-    '<button class="btn" data-act="import" type="button">Import from Fuelio or a backup</button>'+
+    '<button class="btn" data-act="import" type="button">Import from Fuelio or a backup</button>'+(prevAt?'<button class="btn" data-act="undo-restore" type="button" style="margin-top:8px">Undo last restore · saved '+esc(new Date(prevAt).toLocaleString())+'</button>':'')+
     '<p class="hint" style="margin-top:10px">'+(syncState==='local'?'Entries are saved on this device. Export a backup now and then, because clearing Safari data erases them.':'Entries are saved on this device and in this page’s private storage tied to your Claude account. A JSON backup is still a good idea.')+'</p></div>';
   if(!window.TB_WEB)h+='<div class="sec-title">Sync status</div>'+syncCard();
   h+='<div class="sec-title">Danger zone</div><div class="card"><button class="btn danger" data-act="erase" type="button">Erase all data</button></div></div>';
@@ -1939,7 +1959,7 @@ function saveExp(id){
   const body={date,cat:val('e-cat')||'Other',amount:r2(amount),odo:od>0?od:null,note:val('e-note'),kind:chk('e-credit')?'credit':'',u:nowMs()};
   if(body.cat==='Service'){
     const v=veh(),nk=num(val('e-nextkm')),newKm=nk>0?nk:'',newDate=val('e-nextdate');
-    if(v.svcKm!==newKm||(v.svcDate||'')!==newDate){v.svcKm=newKm;v.svcDate=newDate;S.meta.metaAt=nowMs();touch('fuel_meta')}
+    if(v.svcKm!==newKm||(v.svcDate||'')!==newDate){v.svcKm=newKm;v.svcDate=newDate;v.u=nowMs();S.meta.metaAt=nowMs();touch('fuel_meta')}
   }
   if(id){const e=S.expenses.find(x=>x.id===id);if(e)Object.assign(e,body)}
   else S.expenses.push(Object.assign({id:uid(),veh:veh().id},body));
@@ -1970,6 +1990,7 @@ function saveVeh(id){
   const name=val('v-name');
   if(!name)return showErr('Give the vehicle a name.');
   const body={name,fuel:val('v-fuel'),tank:num(val('v-tank'))>0?num(val('v-tank')):'',insDate:val('v-ins'),pucDate:val('v-puc'),svcKm:num(val('v-svck'))>0?num(val('v-svck')):'',svcDate:val('v-svcd')};
+  body.u=nowMs();
   if(id==='new'){const nv=Object.assign({id:uid()},body);S.meta.vehicles.push(nv);S.meta.active=nv.id}
   else Object.assign(S.meta.vehicles.find(v=>v.id===id),body);
   S.meta.metaAt=nowMs();touch('fuel_meta');closeSheet();render();toast('Vehicle saved');
@@ -2024,6 +2045,43 @@ function openImport(){
     '<label class="fld"><span>In a Fuelio CSV, the Price column is</span><select id="imp-mode"><option value="auto">Detect automatically</option><option value="total">Total cost of the fill</option><option value="perlitre">Price per litre</option></select></label>'+
     '<button class="btn pri" data-act="imp-preview" type="button">Preview</button><div id="imp-out"></div>');
 }
+function checkBackup(j){
+  const isD=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s));
+  const fin=v=>typeof v==='number'&&isFinite(v);
+  if(!j||typeof j!=='object'||Array.isArray(j))return 'This is not a Tankbook backup.';
+  for(const k of ['vehicles','fills','expenses','odos','trips'])if(j[k]!=null&&!Array.isArray(j[k]))return 'The "'+k+'" part of this backup is not a list.';
+  if(!Array.isArray(j.vehicles)||!j.vehicles.length)return 'This backup has no vehicles, so it was not restored.';
+  if(!Array.isArray(j.fills))return 'This backup has no fill-up list, so it was not restored.';
+  const vids=new Set(),ids=new Set();
+  for(let i=0;i<j.vehicles.length;i++){const v=j.vehicles[i];
+    if(!v||typeof v!=='object'||typeof v.id!=='string'||!v.id)return 'Vehicle '+(i+1)+' has no id.';
+    if(vids.has(v.id))return 'Vehicle '+(i+1)+' repeats an id.';
+    if(typeof v.name!=='string'||!v.name.trim())return 'Vehicle '+(i+1)+' has no name.';
+    vids.add(v.id)}
+  const base=(x,w,i)=>{
+    if(!x||typeof x!=='object'||Array.isArray(x))return w+' '+(i+1)+' is not a record.';
+    if(typeof x.id!=='string'||!x.id)return w+' '+(i+1)+' has no id.';
+    if(ids.has(x.id))return w+' '+(i+1)+' repeats an id.';
+    ids.add(x.id);
+    if(!vids.has(x.veh))return w+' '+(i+1)+' belongs to a vehicle that is not in the backup.';
+    return ''};
+  const R=[['fills','Fill-up',(x,w,i)=>!isD(x.date)?w+' '+(i+1)+' has no valid date.':!fin(x.odo)||x.odo<0?w+' '+(i+1)+' has no valid odometer.':!fin(x.l)||x.l<=0?w+' '+(i+1)+' has no valid litres.':!fin(x.total)||x.total<0?w+' '+(i+1)+' has no valid total.':(x.ppl!=null&&x.ppl!==''&&!fin(x.ppl))?w+' '+(i+1)+' has an invalid price.':''],
+    ['expenses','Expense',(x,w,i)=>!isD(x.date)?w+' '+(i+1)+' has no valid date.':!fin(x.amount)||x.amount<0?w+' '+(i+1)+' has no valid amount.':(x.odo!=null&&x.odo!==''&&!fin(x.odo))?w+' '+(i+1)+' has an invalid odometer.':''],
+    ['odos','Odometer reading',(x,w,i)=>!isD(x.date)?w+' '+(i+1)+' has no valid date.':!fin(x.odo)||x.odo<0?w+' '+(i+1)+' has no valid reading.':''],
+    ['trips','Trip',(x,w,i)=>!isD(x.start)?w+' '+(i+1)+' has no valid start date.':(x.end&&!isD(x.end))?w+' '+(i+1)+' has an invalid end date.':!fin(x.km)||x.km<=0?w+' '+(i+1)+' has no valid distance.':'']];
+  for(const r of R){const a=j[r[0]]||[];for(let i=0;i<a.length;i++){const e=base(a[i],r[1],i)||r[2](a[i],r[1],i);if(e)return e}}
+  return '';
+}
+function restoreFrom(j){
+  const t=nowMs(),old=S;
+  S={meta:{vehicles:j.vehicles.map(v=>Object.assign({},v,{u:t+1})),active:j.vehicles.some(v=>v.id===j.active)?j.active:j.vehicles[0].id,updatedAt:0,del:Object.assign({},old.meta.del),metaAt:t+1},
+    fills:(j.fills||[]).map(x=>Object.assign({},x,{u:t+1})),expenses:(j.expenses||[]).map(x=>Object.assign({},x,{u:t+1})),odos:(j.odos||[]).map(x=>Object.assign({},x,{u:t+1})),trips:(j.trips||[]).map(x=>Object.assign({},x,{u:t+1}))};
+  const keep=new Set(S.fills.concat(S.expenses,S.odos,S.trips,S.meta.vehicles).map(x=>x.id));
+  old.fills.concat(old.expenses,old.odos,old.trips,old.meta.vehicles).forEach(x=>{if(!keep.has(x.id))S.meta.del[x.id]=t});
+  fixActive();
+  touch('fuel_meta','fuel_fills','fuel_expenses','fuel_journey');
+}
+function snapshotNow(){return {app:'tankbook',savedAt:Date.now(),active:S.meta.active,vehicles:S.meta.vehicles,fills:S.fills,expenses:S.expenses,odos:S.odos,trips:S.trips}}
 function previewImport(){
   const text=val('imp-text');
   const out=$('#imp-out');
@@ -2032,7 +2090,7 @@ function previewImport(){
   try{
     if(text.trim().charAt(0)==='{'){
       const j=JSON.parse(text);
-      if(!j||!Array.isArray(j.vehicles)||!Array.isArray(j.fills))throw new Error('This JSON is not a Tankbook backup.');
+      {const bad=checkBackup(j);if(bad)throw new Error(bad+' Nothing was changed.')}
       pending={type:'json',j};
       out.innerHTML='<div class="card" style="margin-top:12px"><b>Backup found</b><p class="sub" style="margin:4px 0 12px">'+j.vehicles.length+' vehicle(s), '+j.fills.length+' fill-ups, '+(j.expenses||[]).length+' expenses. Importing replaces what is in Tankbook now.</p><button class="btn pri" data-act="imp-go" type="button">Replace everything with this backup</button></div>';
     }else{
@@ -2050,11 +2108,11 @@ function previewImport(){
 function doImport(){
   if(!pending)return;
   if(pending.type==='json'){
-    const j=pending.j;
-    {const old=S,t=nowMs();S={meta:{vehicles:j.vehicles,active:j.active||j.vehicles[0].id,updatedAt:0,del:Object.assign({},old.meta.del),metaAt:t+1},fills:(j.fills||[]).map(x=>Object.assign({},x,{u:t+1})),expenses:(j.expenses||[]).map(x=>Object.assign({},x,{u:t+1})),odos:(j.odos||[]).map(x=>Object.assign({},x,{u:t+1})),trips:(j.trips||[]).map(x=>Object.assign({},x,{u:t+1}))};
-      const keep=new Set(S.fills.concat(S.expenses,S.odos,S.trips).map(x=>x.id));old.fills.concat(old.expenses,old.odos,old.trips).forEach(x=>{if(!keep.has(x.id))S.meta.del[x.id]=t});fixActive();}
-    touch('fuel_meta','fuel_fills','fuel_expenses');
-    closeSheet();render();toast('Backup restored');
+    const j=pending.j,bad=checkBackup(j);
+    if(bad){toast(bad);return}
+    try{localStorage.setItem('tankbook.prev',JSON.stringify(snapshotNow()))}catch(e){}
+    restoreFrom(j);
+    closeSheet();render();toast('Backup restored. You can undo this in More.');
   }else{
     const r=pending.r,vid=veh().id;
     const key=(d,o,l)=>d+'|'+o+'|'+l;
@@ -2123,7 +2181,7 @@ document.addEventListener('click',function(ev){
     case 'save-veh':saveVeh(id);break;
     case 'del-veh':
       if(!arm('dv'+id,t,'Tap again to delete everything for this vehicle'))break;
-      S.meta.vehicles=S.meta.vehicles.filter(v=>v.id!==id);
+      S.meta.vehicles=S.meta.vehicles.filter(v=>v.id!==id);tomb(id);
       S.fills.filter(f=>f.veh===id).forEach(f=>tomb(f.id));S.expenses.filter(e=>e.veh===id).forEach(e=>tomb(e.id));S.odos.filter(e=>e.veh===id).forEach(e=>tomb(e.id));S.trips.filter(e=>e.veh===id).forEach(e=>tomb(e.id));S.odos=S.odos.filter(e=>e.veh!==id);S.trips=S.trips.filter(e=>e.veh!==id);
       S.fills=S.fills.filter(f=>f.veh!==id);S.expenses=S.expenses.filter(e=>e.veh!==id);
       fixActive();S.meta.metaAt=nowMs();armed=null;touch('fuel_meta','fuel_fills','fuel_expenses','fuel_journey');closeSheet();render();toast('Vehicle deleted');break;
@@ -2131,6 +2189,13 @@ document.addEventListener('click',function(ev){
     case 'export-fills':offerFile('tankbook-fillups-'+todayIso()+'.csv',exportFills());break;
     case 'export-exp':offerFile('tankbook-expenses-'+todayIso()+'.csv',exportExp());break;
     case 'import':openImport();break;
+    case 'undo-restore':{
+      if(!arm('undo',t,'Tap again to go back to the data before the restore'))break;
+      let pv=null;try{pv=JSON.parse(localStorage.getItem('tankbook.prev')||'null')}catch(e){}
+      const bad=pv?checkBackup(pv):'No saved copy found.';
+      if(bad){toast(bad);armed=null;break}
+      restoreFrom(pv);try{localStorage.removeItem('tankbook.prev')}catch(e){}
+      armed=null;render();toast('Previous data restored');break}
     case 'imp-preview':previewImport();break;
     case 'imp-go':doImport();break;
     case 'copy':{
@@ -2140,7 +2205,7 @@ document.addEventListener('click',function(ev){
       break;}
     case 'erase':
       if(!arm('erase',t,'Tap again to erase everything'))break;
-      {const old=S;S=defaultState();S.meta.del=Object.assign({},old.meta.del);old.fills.concat(old.expenses,old.odos,old.trips).forEach(x=>tomb(x.id));S.meta.metaAt=nowMs()+1}
+      {const old=S;S=defaultState();S.meta.del=Object.assign({},old.meta.del);old.fills.concat(old.expenses,old.odos,old.trips,old.meta.vehicles).forEach(x=>tomb(x.id));S.meta.metaAt=nowMs()+1}
       touch('fuel_meta','fuel_fills','fuel_expenses','fuel_journey');armed=null;tab='overview';render();toast('All data erased');break;
     case 'sync':if(dbCol&&!D.err){toast('Syncing…');queue(dirty.size?flush:pull).then(()=>toast(D.err?'Backup problem: '+D.err:'Backed up'))}else{tab='more';render();window.scrollTo(0,0);if(dbCol)queue(dirty.size?flush:pull);else initDb()}break;
     case 'sync-now':if(dbCol)queue(dirty.size?flush:pull);else initDb();toast('Syncing…');break;
