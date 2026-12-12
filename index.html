@@ -1,0 +1,1806 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060a08"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Tankbook">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Tankbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one column app. Sticky header, bottom tab bar, floating add button.
+   Numbers lead (odometer, mileage), charts and logs sit below. */
+:root{
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-display:'Space Grotesk','Inter',system-ui,sans-serif;
+  --bg:#f2f4f7; --surface:#ffffff; --ink:#15181e; --ink2:#5b6370; --line:#e4e8ee; --axis:#c2c2c2;
+  --acc:#1b64be; --acc-ink:#ffffff; --acc-wash:#e8f0fb;
+  --c1:#257de0; --c2:#f47230;
+  --good:#006c10; --soon:#8a5a00; --bad:#c62d2e;
+  --good-bg:#e5f4e7; --soon-bg:#fdf1d6; --bad-bg:#fbe7e7;
+  --odo-bg:#10151c; --odo-ink:#e9eef5; --scrim:rgba(10,14,20,.45);
+  --cl1:#1b2634; --cl2:#0f141b; --g1:#2f7fe0; --g2:#74c8ff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b0d10; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --line:#303030; --axis:#474747;
+    --acc:#338ced; --acc-ink:#0b0d10; --acc-wash:#16222f;
+    --c1:#338ced; --c2:#e76624;
+    --good:#53c556; --soon:#fbb315; --bad:#f2797a;
+    --good-bg:#14261a; --soon-bg:#2b2410; --bad-bg:#2e1718;
+    --odo-bg:#050607; --odo-ink:#e9eef5; --scrim:rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b0d10; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --line:#303030; --axis:#474747;
+  --acc:#338ced; --acc-ink:#0b0d10; --acc-wash:#16222f;
+  --c1:#338ced; --c2:#e76624;
+  --good:#53c556; --soon:#fbb315; --bad:#f2797a;
+  --good-bg:#14261a; --soon-bg:#2b2410; --bad-bg:#2e1718;
+  --odo-bg:#050607; --odo-ink:#e9eef5; --scrim:rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{
+  margin:0; color:var(--ink); font-family:var(--font-body); font-size:15px; line-height:1.45;
+  padding-block:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-text-size-adjust:100%;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+.num{font-family:var(--font-display);font-feature-settings:"tnum" 0}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding:12px 0 10px;display:flex;align-items:center;gap:10px}
+.brand{font-family:var(--font-display);font-weight:700;font-size:20px;letter-spacing:-.01em}
+.veh-btn{margin-left:auto;display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-weight:500;font-size:13px;max-width:55%}
+.veh-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font-size:11px;color:var(--ink2);background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px 8px;white-space:nowrap}
+.chip.err{color:var(--bad);border-color:var(--bad)}
+
+main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 140px)}
+.stack{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card h2{font-size:15px;font-weight:600;margin-bottom:2px}
+.sub{color:var(--ink2);font-size:13px}
+.label{font-size:12px;color:var(--ink2);letter-spacing:.02em}
+.sec-title{font-family:var(--font-display);font-size:13px;font-weight:600;color:var(--ink2);letter-spacing:.06em;text-transform:uppercase;margin:6px 2px 0}
+
+/* odometer + hero */
+.odo{display:flex;align-items:center;gap:3px}
+.odo i{font-style:normal;font-family:var(--font-display);font-weight:600;font-size:22px;line-height:1;background:var(--odo-bg);color:var(--odo-ink);border-radius:4px;padding:7px 0;width:24px;text-align:center}
+.odo span{font-size:12px;color:var(--ink2);margin-left:6px}
+.vehline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.vehline b{font-family:var(--font-display);font-size:17px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.hero .big{font-family:var(--font-display);font-weight:700;font-size:56px;line-height:1;letter-spacing:-.02em}
+.hero .unit{font-size:15px;color:var(--ink2);margin-left:6px;font-weight:500}
+.hero-sub{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;color:var(--ink2);font-size:13px}
+.hero-sub b{color:var(--ink);font-weight:600}
+.spark{flex:0 0 auto}
+.delta{font-weight:600}
+.delta.up{color:var(--good)} .delta.down{color:var(--bad)}
+
+/* stat grid */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat{padding:12px 0;border-top:1px solid var(--line)}
+.grid2 .stat:nth-child(-n+2){border-top:0}
+.grid2 .stat:nth-child(odd){padding-right:12px}
+.grid2 .stat:nth-child(even){padding-left:12px;border-left:1px solid var(--line)}
+.stat .v{font-family:var(--font-display);font-size:22px;font-weight:600;line-height:1.2;margin-top:2px}
+.stat .v small{font-size:12px;color:var(--ink2);font-weight:500;margin-left:3px}
+
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.pill.ok{color:var(--good);background:var(--good-bg)}
+.pill.soon{color:var(--soon);background:var(--soon-bg)}
+.pill.bad{color:var(--bad);background:var(--bad-bg)}
+.rem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.rem:first-of-type{border-top:0}
+.rem small{display:block;color:var(--ink2);font-size:12px}
+
+/* lists */
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;min-height:56px}
+.row:first-child{border-top:0}
+.mk{flex:0 0 auto;width:10px;height:34px;border-radius:3px;background:var(--c1)}
+.mk.exp{background:var(--c2)}
+.mid{flex:1 1 auto;min-width:0}
+.mid b{font-weight:600}
+.mid small,.end small{display:block;color:var(--ink2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.end{flex:0 0 auto;text-align:right}
+.end b{font-family:var(--font-display);font-weight:600;font-size:16px}
+.month-h{display:flex;justify-content:space-between;align-items:baseline;margin:10px 2px 0;font-family:var(--font-display);font-size:13px;font-weight:600;color:var(--ink2);letter-spacing:.04em;text-transform:uppercase}
+.empty{text-align:center;padding:26px 16px}
+.empty h2{font-size:18px;margin-bottom:6px}
+.empty p{color:var(--ink2);margin:0 auto 16px;max-width:36ch}
+.empty .btns{display:flex;flex-direction:column;gap:8px;align-items:stretch;max-width:280px;margin:0 auto}
+
+/* buttons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:11px 16px;font-weight:600;font-size:15px;min-height:44px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:7px 12px;min-height:36px;font-size:13px}
+.btns-row{display:flex;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:7px 14px;font-weight:500;font-size:13px;color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--acc-wash);color:var(--acc);font-weight:600}
+
+/* tab bar + fab */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(16px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(16px,env(safe-area-inset-left,0px))}
+.tabs-in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tabs button{background:none;border:0;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--ink2);min-height:52px}
+.tabs button[aria-current="page"]{color:var(--acc);font-weight:600}
+.tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:21;
+  background:var(--acc);color:var(--acc-ink);border:0;border-radius:16px;height:52px;padding:0 18px 0 14px;display:flex;align-items:center;gap:8px;font-weight:600;
+  box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.fab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:40}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:92%;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 20px) max(16px,env(safe-area-inset-left,0px));
+  animation:up .22s ease-out}
+.sheet-in{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sheet-h h2{font-size:18px}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld>span{font-size:12px;color:var(--ink2);font-weight:500}
+.fld input,.fld select,.fld textarea{width:100%;font-size:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px;color:var(--ink)}
+.fld textarea{min-height:120px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
+.sw small{display:block;color:var(--ink2);font-size:12px}
+.sw input{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:999px;background:var(--axis);position:relative;flex:0 0 auto;margin:0;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked{background:var(--acc)}
+.sw input:checked::after{transform:translateX(18px)}
+.err{color:var(--bad);font-size:13px;margin:0;min-height:0}
+.hint{color:var(--ink2);font-size:12px;margin:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 14px);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;font-weight:500;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:86%}
+.toast.on{opacity:1}
+
+/* charts */
+.ro{font-size:13px;min-height:38px;margin:8px 0 2px;color:var(--ink)}
+.ro b{font-weight:600}
+.ro small{color:var(--ink2)}
+svg.ch{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+svg.ch text{font-family:var(--font-body)}
+.ch .grid{stroke:var(--line);stroke-width:1}
+.ch .axis{stroke:var(--axis);stroke-width:1}
+.ch .tick{fill:var(--ink2);font-size:11px}
+.ch .line{fill:none;stroke:var(--c1);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ch .wash{fill:var(--c1);opacity:.1;stroke:none}
+.ch .avg{stroke:var(--ink2);stroke-width:1;opacity:.6}
+.ch .avgt{fill:var(--ink2);font-size:11px}
+.ch .selline{stroke:var(--axis);stroke-width:1}
+.ch .selpt{fill:var(--c1);stroke:var(--surface);stroke-width:2}
+.ch .selband{fill:var(--line);opacity:.55}
+.ch .b1{fill:var(--c1)} .ch .b2{fill:var(--c2)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+details.tbl{margin-top:8px}
+details.tbl summary{font-size:12px;color:var(--ink2);cursor:pointer;padding:6px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{text-align:right;padding:5px 6px;border-top:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:500;border-top:0}
+.divider{height:1px;background:var(--line);margin:4px 0}
+.trip-out{margin-top:12px}
+.trip-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 0 6px;border-top:1px solid var(--line)}
+.trip-total b{font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-.01em}
+
+/* ---- polish layer: instrument-cluster hero, icon chips, softer cards ---- */
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.card{border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 22px rgba(16,24,40,.04)}
+.stack{gap:16px}
+.brand{display:flex;align-items:center;gap:8px}
+.logo{width:26px;height:26px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round}
+.logo circle{fill:var(--acc);stroke:none}
+
+/* hero cluster: a fixed dark panel in both themes */
+.cluster{background:radial-gradient(120% 90% at 50% 0%,var(--cl1) 0%,var(--cl2) 62%);color:#e9eef5;border:1px solid rgba(255,255,255,.07);box-shadow:0 12px 30px rgba(8,12,18,.24);padding:16px 16px 14px;overflow:hidden}
+.cl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cl-sub{font-size:12px;color:#8e9aab;letter-spacing:.02em}
+.cl-name{font-family:var(--font-display);font-size:19px;font-weight:600;letter-spacing:-.01em}
+.cluster .odo i{background:linear-gradient(180deg,#1d2631 0%,#0a0e13 52%,#161d27 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);border-radius:6px;width:26px;padding:8px 0}
+.cluster .odo span{color:#8e9aab}
+.gauge{display:block;width:100%;max-width:330px;height:auto;margin:6px auto 4px;overflow:visible}
+.g-track{fill:none;stroke:rgba(255,255,255,.1);stroke-width:14;stroke-linecap:round}
+.g-fill{fill:none;stroke:url(#gg);stroke-width:14;stroke-linecap:round}
+.g-tick{stroke:rgba(255,255,255,.2);stroke-width:1.2;stroke-linecap:round}
+.g-tick.maj{stroke:rgba(255,255,255,.5);stroke-width:1.8}
+.g-last{fill:#fff;stroke:var(--cl2);stroke-width:3}
+.g-num{font-family:var(--font-display);font-weight:700;font-size:46px;fill:#f4f7fb;letter-spacing:-.02em}
+.g-unit{font-family:var(--font-body);font-size:10px;fill:#8e9aab;letter-spacing:.08em;text-transform:uppercase}
+.g-end{font-family:var(--font-body);font-size:11px;fill:#8e9aab}
+.cl-stats{display:flex;margin-top:2px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.cl-stats>div{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap}
+.cl-stats>div+div{border-left:1px solid rgba(255,255,255,.07)}
+.cl-stats span{display:block;font-size:10.5px;color:#8e9aab;letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px}
+.cl-stats b{font-family:var(--font-display);font-size:18px;font-weight:600;color:#f4f7fb}
+.cl-stats em{font-style:normal;font-size:10.5px;font-weight:600;margin-left:3px}
+.cl-stats em.up{color:#5ad17a}
+.cl-stats em.down{color:#ff8f8f}
+.cl-empty{margin:14px 0 4px;color:#9aa6b6;font-size:13px;max-width:36ch}
+
+/* icon chips */
+.chipi{flex:0 0 auto;width:40px;height:40px;border-radius:12px;display:grid;place-items:center}
+.chipi svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chipi.f{color:var(--c1);background:var(--acc-wash)}
+.chipi.x{color:var(--c2);background:color-mix(in srgb,var(--c2) 14%,var(--surface))}
+.row{min-height:64px}
+.remi{display:flex;align-items:center;gap:12px;min-width:0}
+.remi b{display:block;font-family:var(--font-display);font-weight:600;font-size:16px}
+.remi small{display:block;color:var(--ink2);font-size:12px;font-weight:400}
+.rem .remi{font-weight:500}
+
+/* trip card is collapsible */
+details.trip{padding:0}
+details.trip>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;min-height:64px;cursor:pointer}
+details.trip>summary::-webkit-details-marker{display:none}
+details.trip .trip-body{padding:0 16px 16px}
+.chev{width:20px;height:20px;flex:0 0 auto;stroke:var(--ink2);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+details[open]>summary .chev{transform:rotate(180deg)}
+
+/* tab bar and add button */
+.tabs{background:var(--surface);background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px)}
+.tabs button{gap:2px;padding:6px 4px 4px}
+.tabs .ic{width:54px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .2s}
+.tabs button[aria-current="page"] .ic{background:var(--acc-wash)}
+.fab{border-radius:18px;box-shadow:0 8px 22px color-mix(in srgb,var(--acc) 38%,transparent)}
+
+/* sheets and empty states */
+.sheet{border-radius:24px 24px 0 0}
+.sheet::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--axis);margin:-6px auto 12px}
+.art{width:68px;height:68px;border-radius:22px;margin:0 auto 14px;display:grid;place-items:center;background:var(--acc-wash);color:var(--acc)}
+.art svg{width:32px;height:32px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* chart motion: the line draws in once, then rests fully visible */
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.ch .line.draw,.g-fill.draw{stroke-dasharray:1;stroke-dashoffset:0;animation:draw 1s ease-out both}
+@media (prefers-reduced-motion:reduce){.ch .line.draw,.g-fill.draw{animation:none}}
+
+/* save button stays in view; fields that failed validation are marked */
+.sheet-in>.btn.pri[data-act^="save-"]:last-child{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:3;box-shadow:0 0 0 10px var(--bg),0 -16px 14px 4px var(--bg)}
+.fld input.bad,.fld select.bad,.fld textarea.bad{border-color:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 22%,transparent)}
+.err{font-weight:600}
+
+/* header never wider than the screen: chip and vehicle button shrink instead of pushing the page sideways */
+html,body{overflow-x:hidden}
+.top{gap:8px;min-width:0}
+.top .brand{flex:0 0 auto;font-size:19px}
+.top .chip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.top .veh-btn{flex:0 1 auto;min-width:0;max-width:42%;margin-left:auto}
+.top .veh-btn #vehname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- colour palettes: Ember (default), Petrol, Classic (the original blue) ---- */
+:root[data-pal="ember"]{--bg:#f7f3ee;--surface:#fffdfa;--ink:#1f1a16;--ink2:#6a6159;--line:#e9e1d6;--axis:#cfc6ba;--acc:#c2410c;--acc-ink:#ffffff;--acc-wash:#fdeadc;--c1:#e0601a;--c2:#2a7f9e;--odo-bg:#1a130e;--cl1:#34251b;--cl2:#150f0b;--g1:#f97316;--g2:#fcc15a;--scrim:rgba(24,14,8,.45)}
+:root[data-pal="petrol"]{--bg:#f0f5f4;--surface:#fcfffe;--ink:#10201f;--ink2:#54696a;--line:#dce7e5;--axis:#bccfcc;--acc:#0f766e;--acc-ink:#ffffff;--acc-wash:#dff3ef;--c1:#0e9488;--c2:#e5702a;--odo-bg:#0b1716;--cl1:#17403e;--cl2:#0a1b1a;--g1:#14b8a6;--g2:#8af0dc}
+@media (prefers-color-scheme: dark){
+  :root[data-pal="ember"]:not([data-theme="light"]){--bg:#120f0d;--surface:#1c1815;--ink:#f4efe8;--ink2:#a89f94;--line:#332d27;--axis:#4a423a;--acc:#fb923c;--acc-ink:#1c0f05;--acc-wash:#2d1d12;--c1:#fb923c;--c2:#56b6d6;--odo-bg:#080605;--scrim:rgba(0,0,0,.6)}
+  :root[data-pal="petrol"]:not([data-theme="light"]){--bg:#091110;--surface:#121c1b;--ink:#e8f3f1;--ink2:#93aaa7;--line:#233331;--axis:#38504d;--acc:#2dd4bf;--acc-ink:#03201c;--acc-wash:#0f2a27;--c1:#2dd4bf;--c2:#f08a4b;--odo-bg:#040908;--scrim:rgba(0,0,0,.6)}
+}
+:root[data-pal="ember"][data-theme="dark"]{--bg:#120f0d;--surface:#1c1815;--ink:#f4efe8;--ink2:#a89f94;--line:#332d27;--axis:#4a423a;--acc:#fb923c;--acc-ink:#1c0f05;--acc-wash:#2d1d12;--c1:#fb923c;--c2:#56b6d6;--odo-bg:#080605;--scrim:rgba(0,0,0,.6)}
+:root[data-pal="petrol"][data-theme="dark"]{--bg:#091110;--surface:#121c1b;--ink:#e8f3f1;--ink2:#93aaa7;--line:#233331;--axis:#38504d;--acc:#2dd4bf;--acc-ink:#03201c;--acc-wash:#0f2a27;--c1:#2dd4bf;--c2:#f08a4b;--odo-bg:#040908;--scrim:rgba(0,0,0,.6)}
+.card{transition:background-color .25s,border-color .25s}
+
+/* ---- per-car themes: always dark, black with a single colour ---- */
+:root[data-pal="seltos"]{--bg:#060a08;--surface:#0e1512;--ink:#edf5f0;--ink2:#8aa095;--line:#1b2a22;--axis:#2f4439;--acc:#3ddc97;--acc-ink:#03150d;--acc-wash:#0d2418;--c1:#3ddc97;--c2:#5ec8e0;--odo-bg:#030504;--cl1:#12301f;--cl2:#050b08;--g1:#1fb877;--g2:#9af5cb;--scrim:rgba(0,0,0,.62);--good:#53c556;--soon:#fbb315;--bad:#f2797a;--good-bg:#14261a;--soon-bg:#2b2410;--bad-bg:#2e1718;--odo-ink:#e9eef5;color-scheme:dark}
+:root[data-pal="swift"]{--bg:#05080f;--surface:#0d1420;--ink:#ecf2fb;--ink2:#8a9bb3;--line:#1a2740;--axis:#30425f;--acc:#5aa2ff;--acc-ink:#031226;--acc-wash:#0d1f3a;--c1:#5aa2ff;--c2:#f2a64c;--odo-bg:#02040a;--cl1:#11284a;--cl2:#050a14;--g1:#2f7fe8;--g2:#9ccdff;--scrim:rgba(0,0,0,.62);--good:#53c556;--soon:#fbb315;--bad:#f2797a;--good-bg:#14261a;--soon-bg:#2b2410;--bad-bg:#2e1718;--odo-ink:#e9eef5;color-scheme:dark}
+
+/* ---- opening animation (first load only; tab switches get a soft fade) ---- */
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:scale(.5)}100%{opacity:1;transform:none}}
+@keyframes needle{from{transform:rotate(-80deg)}60%{transform:rotate(14deg)}to{transform:rotate(0)}}
+@keyframes dotIn{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}
+.logo path:nth-of-type(2){transform-origin:12px 16px;transform-box:view-box}
+.intro .logo path:nth-of-type(2){animation:needle 1.1s cubic-bezier(.3,.9,.3,1) both}
+.intro .top{animation:fadeIn .5s both}
+.intro #view .stack>*{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+.intro #view .stack>*:nth-child(2){animation-delay:.09s}
+.intro #view .stack>*:nth-child(3){animation-delay:.18s}
+.intro #view .stack>*:nth-child(4){animation-delay:.27s}
+.intro #view .stack>*:nth-child(n+5){animation-delay:.36s}
+.intro .tabs{animation:slideUp .55s .2s cubic-bezier(.2,.7,.2,1) both}
+.intro .fab{animation:pop .5s .6s cubic-bezier(.3,1.5,.5,1) both}
+.intro .g-fill.draw{animation-duration:1.3s;animation-delay:.25s}
+.intro .g-last{animation:dotIn .4s 1.4s cubic-bezier(.3,1.6,.5,1) both;transform-box:fill-box;transform-origin:center}
+.swap .stack>*{animation:fadeIn .28s both}
+@media (prefers-reduced-motion:reduce){.intro *,.swap *{animation:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16a8.5 8.5 0 1 1 17 0"/><path d="M12 16l4.2-5"/><circle cx="12" cy="16" r="1.3"/></svg>Tankbook</div>
+    <button class="chip" id="sync" type="button" data-act="sync">On this device</button>
+    <button class="veh-btn" id="vehbtn" type="button" data-act="veh-menu" aria-label="Switch vehicle"><span id="vehname">Vehicle</span>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
+  </header>
+  <main id="view" aria-live="polite"></main>
+</div>
+<button class="fab" type="button" data-act="add" aria-label="Add entry">
+  <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+<nav class="tabs" aria-label="Sections"><div class="tabs-in" id="tabs"></div></nav>
+<div id="layer"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* Tankbook web: local-first, optional sync to a private GitHub repo (same idea as Iron Log) */
+(function(){
+  var KEY='tankbook.gh',cfg=null;
+  try{var c=JSON.parse(localStorage.getItem(KEY));if(c&&c.repo&&c.token)cfg=c}catch(e){}
+  var FILE='data.json',cache=null,cacheAt=0,chain=Promise.resolve();
+  function gh(path,opt){opt=opt||{};return fetch('https://api.github.com/repos/'+cfg.repo+path,Object.assign({cache:'no-store'},opt,{headers:Object.assign({Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},opt.headers||{})}))}
+  function dec(b){return new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),function(c){return c.charCodeAt(0)}))}
+  function enc(t){var b=new TextEncoder().encode(t),r='';for(var i=0;i<b.length;i+=0x8000)r+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(r)}
+  function err(r){var e=new Error(r.status===401?'GitHub rejected the token':r.status===403?'Token cannot write to the repo':r.status===404?'Repo not found':'GitHub error '+r.status);e.status=r.status;return e}
+  async function load(force){
+    if(!force&&cache&&Date.now()-cacheAt<2500)return cache;
+    var r=await gh('/contents/'+FILE);
+    if(r.status===404){cache={sha:null,docs:{}};cacheAt=Date.now();return cache}
+    if(!r.ok)throw err(r);
+    var j=await r.json(),txt;
+    if(j.content&&j.encoding==='base64')txt=dec(j.content);
+    else{var rr=await gh('/contents/'+FILE,{headers:{Accept:'application/vnd.github.raw+json'}});if(!rr.ok)throw err(rr);txt=await rr.text()}
+    var o=txt.trim()?JSON.parse(txt):{};
+    cache={sha:j.sha,docs:o.docs||{}};cacheAt=Date.now();return cache;
+  }
+  async function put(name,body){
+    for(var i=0;i<4;i++){
+      var f=await load(true);
+      var docs=Object.assign({},f.docs);docs[name]=JSON.parse(JSON.stringify(body));
+      var payload={message:'Tankbook sync',content:enc(JSON.stringify({v:1,docs:docs})),sha:f.sha||undefined};
+      if(!payload.sha)delete payload.sha;
+      var w=await gh('/contents/'+FILE,{method:'PUT',body:JSON.stringify(payload)});
+      if(w.status===409||w.status===422){cache=null;continue}
+      if(!w.ok)throw err(w);
+      var j=await w.json();cache={sha:j.content.sha,docs:docs};cacheAt=Date.now();return;
+    }
+    throw new Error('Another device was writing. Try again.');
+  }
+  var db={collection:function(){return{doc:function(name){return{
+    get:async function(){var f=await load(false),d=f.docs[name];return{exists:!!d,data:function(){return d}}},
+    set:function(body){var p=chain.then(function(){return put(name,body)});chain=p.catch(function(){});return p}
+  }}}}};
+  var dl={save:async function(o){var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
+  window.claude={use:async function(n){if(n==='downloads')return dl;if(cfg&&n==='db')return db;if(cfg&&n==='user')return{id:async function(){return 'me'}};return null}};
+  window.TB_MORE=function(){
+    var h='<div class="sec-title">GitHub backup</div><div class="card">';
+    if(cfg)h+='<p class="hint" style="margin:0 0 10px">Syncing to <b>'+cfg.repo.replace(/</g,'&lt;')+'</b>. Your data is stored in that private repo and shared between your phones.</p><button class="btn danger" data-act="gh-off" type="button">Disconnect</button>';
+    else h+='<p class="hint" style="margin:0 0 10px">Optional. Paste a private repo name and a fine-grained token (Contents: read and write on that repo only) to back up and sync across phones.</p><label class="fld"><span>Repository</span><input id="gh-repo" placeholder="your-name/tankbook-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label><label class="fld"><span>Token</span><input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label><p class="hint" id="gh-msg" style="margin:6px 0"></p><button class="btn pri" data-act="gh-on" type="button">Connect</button>';
+    return h+'</div>';
+  };
+  document.addEventListener('click',async function(e){
+    var b=e.target.closest&&e.target.closest('[data-act="gh-on"],[data-act="gh-off"]');if(!b)return;
+    if(b.dataset.act==='gh-off'){try{localStorage.removeItem(KEY)}catch(x){}location.reload();return}
+    var repo=(document.getElementById('gh-repo').value||'').trim(),tok=(document.getElementById('gh-token').value||'').trim(),m=document.getElementById('gh-msg');
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){m.textContent='Enter the repository as name/repo and paste the token.';return}
+    m.textContent='Checking…';cfg={repo:repo,token:tok};cache=null;
+    try{await load(true);localStorage.setItem(KEY,JSON.stringify(cfg));location.reload()}catch(x){cfg=null;m.textContent=x.message||'Could not connect.'}
+  });
+  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+})();
+
+</script>
+<script>
+(function(){
+'use strict';
+
+/*LOGIC-START*/
+const CATS=['Service','Insurance','Repair','Tyres','Toll / FASTag','Parking','Wash','Accessories','PUC / Tax','Other'];
+const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return Number.isFinite(n)?n:NaN};
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const r2=x=>Math.round(x*100)/100;
+const dayNum=iso=>Math.floor(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))/864e5);
+const isoOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addMonth=(ym,n)=>{let y=+ym.slice(0,4),m=+ym.slice(5,7)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+String(m+1).padStart(2,'0')};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtN=(n,d)=>Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const inr=(n,d)=>'₹'+fmtN(n,d==null?0:d);
+const fmtDate=iso=>(+iso.slice(8,10))+' '+MON[+iso.slice(5,7)-1]+' '+iso.slice(0,4);
+const fmtShort=iso=>(+iso.slice(8,10))+' '+MON[+iso.slice(5,7)-1];
+const fmtMonth=ym=>MON[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
+
+// Fuel economy is measured between two full-tank fills. Litres from partial fills
+// in between are added in. A "missed fill-up" flag voids the stretch it sits in.
+function computeFills(fills){
+  const rows=fills.map(x=>Object.assign({},x)).sort((a,b)=>(a.odo-b.odo)||a.date.localeCompare(b.date));
+  let base=null,accL=0,accCost=0,invalid=false;
+  for(const f of rows){
+    f.kmpl=null;f.cpk=null;f.dist=null;f.segL=null;f.segCost=null;
+    if(f.missed)invalid=true;
+    accL+=f.l;accCost+=f.total;
+    if(f.full){
+      if(base!=null&&!invalid&&f.odo>base&&accL>0){
+        f.dist=f.odo-base;f.kmpl=f.dist/accL;f.cpk=accCost/f.dist;f.segL=accL;f.segCost=accCost;
+      }
+      base=f.odo;accL=0;accCost=0;invalid=false;
+    }
+  }
+  return rows;
+}
+
+function summarize(rows,exps,today){
+  const valid=rows.filter(r=>r.kmpl!=null);
+  const segDist=sum(valid,r=>r.dist),segL=sum(valid,r=>r.segL),segCost=sum(valid,r=>r.segCost);
+  const o={n:rows.length,valid:valid.length};
+  o.avgKmpl=segL>0?segDist/segL:null;
+  o.lastKmpl=valid.length?valid[valid.length-1].kmpl:null;
+  o.best=valid.length?Math.max.apply(null,valid.map(r=>r.kmpl)):null;
+  o.worst=valid.length?Math.min.apply(null,valid.map(r=>r.kmpl)):null;
+  o.cpk=segDist>0?segCost/segDist:null;
+  o.totalL=sum(rows,r=>r.l);o.fuelCost=sum(rows,r=>r.total);
+  o.avgPpl=o.totalL>0&&o.fuelCost>0?o.fuelCost/o.totalL:null;
+  o.firstOdo=rows.length?rows[0].odo:null;o.lastOdo=rows.length?rows[rows.length-1].odo:null;
+  o.distance=rows.length>1?o.lastOdo-o.firstOdo:0;
+  o.otherCost=sum(exps,e=>e.amount);
+  o.allCpk=null;
+  if(rows.length>1&&o.distance>0){
+    const firstDate=rows.reduce((m,r)=>r.date<m?r.date:m,rows[0].date);
+    const fuelEx=o.fuelCost-rows[0].total;
+    const exEx=sum(exps.filter(e=>e.date>=firstDate),e=>e.amount);
+    o.allCpk=(fuelEx+exEx)/o.distance;
+  }
+  const ym=today.slice(0,7),t=dayNum(today);
+  const inMonth=x=>x.date.slice(0,7)===ym;
+  const in30=x=>{const d=t-dayNum(x.date);return d>=0&&d<30};
+  o.monthSpend=sum(rows.filter(inMonth),r=>r.total)+sum(exps.filter(inMonth),e=>e.amount);
+  o.last30=sum(rows.filter(in30),r=>r.total)+sum(exps.filter(in30),e=>e.amount);
+  return o;
+}
+
+function monthly(rows,exps,maxN){
+  const all=rows.map(r=>({ym:r.date.slice(0,7),f:r.total,o:0})).concat(exps.map(e=>({ym:e.date.slice(0,7),f:0,o:e.amount})));
+  if(!all.length)return [];
+  const yms=all.map(x=>x.ym).sort();
+  const last=yms[yms.length-1];
+  let first=yms[0];
+  const lim=addMonth(last,-((maxN||12)-1));
+  if(first<lim)first=lim;
+  const out=[];
+  for(let m=first;m<=last;m=addMonth(m,1))out.push({ym:m,fuel:0,other:0});
+  const idx={};out.forEach((m,i)=>idx[m.ym]=i);
+  all.forEach(x=>{if(idx[x.ym]!=null){out[idx[x.ym]].fuel+=x.f;out[idx[x.ym]].other+=x.o}});
+  out.forEach(m=>{m.fuel=r2(m.fuel);m.other=r2(m.other)});
+  return out;
+}
+
+function upcoming(v,lastOdo,today){
+  const out=[],t=dayNum(today);
+  const dateItem=(label,iso)=>{
+    if(!iso)return;
+    const d=dayNum(iso)-t;
+    out.push({label,detail:d<0?(-d)+' day'+(d===-1?'':'s')+' overdue':d===0?'due today':'in '+d+' day'+(d===1?'':'s'),
+      when:fmtDate(iso),state:d<0?'bad':d<=30?'soon':'ok',sort:d});
+  };
+  dateItem('Insurance renewal',v.insDate);
+  dateItem('PUC expiry',v.pucDate);
+  dateItem('Service due by date',v.svcDate);
+  if(v.svcKm&&lastOdo!=null){
+    const r=v.svcKm-lastOdo;
+    out.push({label:'Service due by distance',detail:r<=0?fmtN(Math.round(-r),0)+' km overdue':'in '+fmtN(Math.round(r),0)+' km',
+      when:fmtN(v.svcKm,0)+' km',state:r<=0?'bad':r<=1000?'soon':'ok',sort:r/40});
+  }
+  return out.sort((a,b)=>a.sort-b.sort);
+}
+
+function parseCSV(text){
+  const rows=[];let row=[],cur='',q=false;
+  text=String(text).replace(/^﻿/,'');
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===','){row.push(cur);cur=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);cur='';rows.push(row);row=[]}
+    else cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row)}
+  return rows;
+}
+function toIso(s){
+  s=String(s||'').trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);
+  const m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);
+  if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  return '';
+}
+function pickPrice(price,vp,l,mode){
+  const has=x=>Number.isFinite(x)&&x>0;
+  let ppl=0,total=0;
+  if(mode==='total'&&has(price)){total=price;ppl=price/l}
+  else if(mode==='perlitre'&&has(price)){ppl=price;total=price*l}
+  else if(has(price)&&has(vp)){
+    if(Math.abs(l*vp-price)/price<0.06){total=price;ppl=vp}
+    else if(Math.abs(l*price-vp)/vp<0.06){ppl=price;total=vp}
+    else{total=price;ppl=price/l}
+  }else if(has(price)){
+    const a=price/l;
+    if(a>=60&&a<=160){total=price;ppl=a}
+    else if(price>=60&&price<=160){ppl=price;total=price*l}
+    else{total=price;ppl=a}
+  }else if(has(vp)){ppl=vp;total=vp*l}
+  return {ppl:r2(ppl),total:r2(total)};
+}
+function guessCat(t){
+  t=String(t||'');
+  if(/service/i.test(t))return 'Service';
+  if(/insur/i.test(t))return 'Insurance';
+  if(/repair|fix|dent|paint/i.test(t))return 'Repair';
+  if(/tyre|tire|wheel|alignment/i.test(t))return 'Tyres';
+  if(/toll|fastag/i.test(t))return 'Toll / FASTag';
+  if(/park/i.test(t))return 'Parking';
+  if(/wash|clean|detail/i.test(t))return 'Wash';
+  if(/puc|tax|rto|regist|challan/i.test(t))return 'PUC / Tax';
+  if(/access|mat|cover|dash/i.test(t))return 'Accessories';
+  return 'Other';
+}
+function parseFuelio(text,mode){
+  const rows=parseCSV(text);
+  let sec=null,head=null;
+  const res={name:'',fills:[],expenses:[],skipped:0};
+  for(const r of rows){
+    const first=String(r[0]||'').trim();
+    if(first.startsWith('##')){sec=first.replace(/^#+\s*/,'').toLowerCase();head=null;continue}
+    if(r.every(c=>!String(c).trim()))continue;
+    if(!sec)continue;
+    if(!head){head=r.map(h=>String(h).trim().toLowerCase());if(sec==='vehicle')head.vehicle=true;continue}
+    if(sec==='vehicle'){if(!res.name)res.name=first;continue}
+    if(sec==='log'){
+      const pre=k=>{const i=head.findIndex(h=>h.startsWith(k));return i>=0?String(r[i]||'').trim():''};
+      const date=toIso(pre('data')||pre('date'));
+      const odo=num(pre('odo')),l=num(pre('fuel ('));
+      if(!date||!Number.isFinite(odo)||!(l>0)){res.skipped++;continue}
+      const full=['1','true','yes'].includes(pre('full').toLowerCase());
+      const missed=['1','true','yes'].includes(pre('missed').toLowerCase());
+      const p=pickPrice(num(pre('price')),num(pre('volumeprice')),l,mode||'auto');
+      res.fills.push({date,odo:Math.round(odo*10)/10,l:r2(l),ppl:p.ppl,total:p.total,full,missed,station:pre('city'),note:pre('notes')});
+    }else if(sec==='costs'){
+      const ex=k=>{const i=head.indexOf(k);return i>=0?String(r[i]||'').trim():''};
+      const date=toIso(ex('date')),amount=num(ex('cost'));
+      if(!date||!(amount>0)){res.skipped++;continue}
+      const title=ex('costtitle'),notes=ex('notes');
+      const od=num(ex('odo'));
+      res.expenses.push({date,odo:Number.isFinite(od)&&od>0?od:null,cat:guessCat(title),amount:r2(amount),note:[title,notes].filter(Boolean).join(' · ')});
+    }
+  }
+  return res;
+}
+const GRADES=['Regular','Premium','Other'];
+
+function tripCost(o){
+  const km=Number(o.km),kmpl=Number(o.kmpl),ppl=Number(o.ppl);
+  if(!(km>0)||!(kmpl>0)||!(ppl>0))return null;
+  const dist=km*(o.round?2:1),litres=dist/kmpl,fuel=litres*ppl;
+  const extra=Math.max(0,Number(o.extra)||0),people=Math.max(1,Math.floor(Number(o.people))||1);
+  const total=fuel+extra;
+  return {dist,litres,fuel,extra,total,people,each:total/people,perKm:total/dist};
+}
+
+function yearsOf(rows,exps){
+  const ys=new Set();
+  rows.forEach(r=>ys.add(r.date.slice(0,4)));
+  exps.forEach(e=>ys.add(e.date.slice(0,4)));
+  return Array.from(ys).sort();
+}
+
+function yearSummary(rows,exps,year){
+  const inY=x=>x.date.slice(0,4)===year;
+  const fy=rows.filter(inY),ey=exps.filter(inY);
+  const o={year,fills:fy.length,fuel:sum(fy,r=>r.total),other:sum(ey,e=>e.amount),litres:sum(fy,r=>r.l)};
+  o.total=o.fuel+o.other;
+  o.avgPpl=o.litres>0&&o.fuel>0?o.fuel/o.litres:null;
+  const valid=fy.filter(r=>r.kmpl!=null);
+  const vd=sum(valid,r=>r.dist),vl=sum(valid,r=>r.segL),vc=sum(valid,r=>r.segCost);
+  o.avgKmpl=vl>0?vd/vl:null;
+  o.cpk=vd>0?vc/vd:null;
+  const before=rows.filter(r=>r.date.slice(0,4)<year);
+  if(fy.length){
+    const end=Math.max.apply(null,fy.map(r=>r.odo));
+    const start=before.length?Math.max.apply(null,before.map(r=>r.odo)):Math.min.apply(null,fy.map(r=>r.odo));
+    o.distance=end-start;
+  }else o.distance=0;
+  const m={};
+  fy.forEach(r=>{const k=r.date.slice(0,7);m[k]=(m[k]||0)+r.total});
+  ey.forEach(e=>{const k=e.date.slice(0,7);m[k]=(m[k]||0)+e.amount});
+  let top=null;
+  Object.keys(m).forEach(k=>{if(!top||m[k]>top.amt)top={ym:k,amt:m[k]}});
+  o.topMonth=top;
+  return o;
+}
+
+function gradeStats(rows){
+  const by={};
+  rows.forEach(r=>{
+    if(!r.grade)return;
+    const g=by[r.grade]||(by[r.grade]={grade:r.grade,fills:0,litres:0,spend:0,dist:0,segL:0});
+    g.fills++;g.litres+=r.l;g.spend+=r.total;
+    if(r.kmpl!=null){g.dist+=r.dist;g.segL+=r.segL}
+  });
+  return Object.keys(by).map(k=>{
+    const g=by[k];
+    return {grade:g.grade,fills:g.fills,avgPpl:g.litres>0?g.spend/g.litres:null,avgKmpl:g.segL>0?g.dist/g.segL:null};
+  });
+}
+
+function serviceInfo(exps,lastOdo,today){
+  const asc=exps.filter(e=>e.cat==='Service').map(e=>Object.assign({},e))
+    .sort((a,b)=>a.date.localeCompare(b.date)||((a.odo||0)-(b.odo||0)));
+  asc.forEach((e,i)=>{
+    const p=i>0?asc[i-1]:null;
+    e.gapKm=p&&e.odo&&p.odo&&e.odo>p.odo?e.odo-p.odo:null;
+    e.gapDays=p?dayNum(e.date)-dayNum(p.date):null;
+  });
+  const last=asc.length?asc[asc.length-1]:null;
+  return {
+    list:asc.slice().reverse(),
+    last,
+    kmSince:last&&last.odo&&lastOdo!=null&&lastOdo>=last.odo?lastOdo-last.odo:null,
+    daysSince:last?Math.max(0,dayNum(today)-dayNum(last.date)):null,
+    total:sum(asc,e=>e.amount)
+  };
+}
+/*LOGIC-END*/
+
+/* ---------- state ---------- */
+const LS_KEY='tankbook.v1';
+// First-run data from the user's Fuelio export. Used only when nothing is saved on this device yet.
+const SEED={"meta":{"vehicles":[{"id":"seltos","name":"Kia Seltos","fuel":"Petrol","tank":50}],"active":"seltos","updatedAt":1},"fills":[{"id":"s1","veh":"seltos","date":"2026-10-11","odo":17405,"l":26.09,"ppl":115.83,"total":3000,"full":false,"missed":false,"station":"","note":""},{"id":"s2","veh":"seltos","date":"2026-10-12","odo":17696,"l":44.36,"ppl":115.83,"total":5138.22,"full":true,"missed":false,"station":"","note":"290 km with 3000 rs"},{"id":"s3","veh":"seltos","date":"2026-10-20","odo":18146,"l":41.89,"ppl":115.83,"total":4852.12,"full":true,"missed":false,"station":"","note":""},{"id":"s4","veh":"seltos","date":"2026-10-25","odo":18531,"l":36.11,"ppl":122.04,"total":4406.86,"full":true,"missed":false,"station":"","note":""},{"id":"s5","veh":"seltos","date":"2026-10-27","odo":18993,"l":42.21,"ppl":125.57,"total":5300.31,"full":true,"missed":false,"station":"Hyderabad","note":""},{"id":"s6","veh":"seltos","date":"2026-10-29","odo":19471,"l":38.75,"ppl":115.83,"total":4488.41,"full":true,"missed":false,"station":"Hyderabad","note":""},{"id":"s7","veh":"seltos","date":"2026-11-02","odo":19901,"l":41.33,"ppl":122.04,"total":5043.91,"full":true,"missed":false,"station":"","note":"Jio Tandur"},{"id":"s8","veh":"seltos","date":"2026-11-06","odo":20308,"l":37.22,"ppl":122.04,"total":4542.09,"full":true,"missed":false,"station":"","note":""},{"id":"s9","veh":"seltos","date":"2026-11-11","odo":20707,"l":40.34,"ppl":115.83,"total":4672.58,"full":true,"missed":false,"station":"Hyderabad","note":""},{"id":"s10","veh":"seltos","date":"2026-11-12","odo":21037,"l":27.94,"ppl":117.02,"total":3269.54,"full":true,"missed":false,"station":"","note":""},{"id":"s11","veh":"seltos","date":"2026-11-14","odo":21351,"l":27.93,"ppl":115.83,"total":3235.13,"full":true,"missed":false,"station":"Hyderabad","note":""},{"id":"s12","veh":"seltos","date":"2026-11-19","odo":21631,"l":29.27,"ppl":122.04,"total":3572.11,"full":true,"missed":false,"station":"","note":""},{"id":"s13","veh":"seltos","date":"2026-11-22","odo":21957,"l":34.73,"ppl":115.83,"total":4022.78,"full":true,"missed":false,"station":"Hyderabad","note":""}],"expenses":[]};
+function defaultState(){const id=uid();return{meta:{vehicles:[{id,name:'Kia Seltos',fuel:'Petrol',tank:50}],active:id,updatedAt:0},fills:[],expenses:[],odos:[],trips:[]}}
+let S=defaultState();
+let PAL='auto';
+try{const q=localStorage.getItem('tankbook.pal2');if(q==='petrol'||q==='classic'||q==='ember'||q==='auto')PAL=q}catch(e){}
+function carPal(){try{const vs_=S.meta.vehicles,i=vs_.findIndex(x=>x.id===S.meta.active);return (i===1||(vs_[i]&&vs_[i].id==='swift'))?'swift':'seltos'}catch(e){return 'seltos'}}
+function applyPal(){const r=document.documentElement;const p=PAL==='auto'?carPal():PAL;if(p==='classic')r.removeAttribute('data-pal');else r.setAttribute('data-pal',p);try{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()}catch(e){}}
+applyPal();
+let swapNext=false,addCat=null,addCredit=false;
+let tab='overview',logFilter='all',logLimit=100,addKind='fill',yearSel=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayIso=()=>isoOf(new Date());
+const veh=()=>S.meta.vehicles.find(v=>v.id===S.meta.active)||S.meta.vehicles[0];
+const vf=()=>S.fills.filter(f=>f.veh===veh().id);
+const ve=()=>S.expenses.filter(e=>e.veh===veh().id);
+const isCredit=e=>e.kind==='credit';
+// vs(): only money spent. Recharges and refunds (credits) are kept in the log but never counted as spending.
+const vs=()=>ve().filter(e=>!isCredit(e));
+function fixActive(){
+  if(!S.meta.del||typeof S.meta.del!=='object')S.meta.del={};
+  if(!Array.isArray(S.odos))S.odos=[];
+  if(!Array.isArray(S.trips))S.trips=[];
+  if(!S.meta.vehicles.length){const d=defaultState();S.meta.vehicles=d.meta.vehicles;S.meta.active=d.meta.active}
+  if(!S.meta.vehicles.some(v=>v.id===S.meta.active))S.meta.active=S.meta.vehicles[0].id;
+}
+function hasData(){return S.fills.length>0||S.expenses.length>0||S.meta.updatedAt>0}
+
+/* ---------- persistence ---------- */
+let dbCol=null,syncState='local';
+const dirty=new Set();let saveTimer=null,retryTimer=null,retryN=0,lastPull=0;
+// D is what the Sync status card shows, so a failure is never silent.
+const D={storage:'unknown',db:'starting',err:'',okAt:0,remote:null};
+const NAMES=['fuel_meta','fuel_fills','fuel_expenses','fuel_journey'];
+function persistLocal(){
+  try{
+    const j=JSON.stringify(S);
+    localStorage.setItem(LS_KEY,j);
+    D.storage=localStorage.getItem(LS_KEY)===j?'ok':'fail';
+  }catch(e){D.storage='fail'}
+  return D.storage==='ok';
+}
+function loadLocal(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(raw){const p=JSON.parse(raw);if(p&&p.meta&&Array.isArray(p.meta.vehicles)){S={meta:p.meta,fills:p.fills||[],expenses:p.expenses||[],odos:p.odos||[],trips:p.trips||[]};fixActive();return true}}
+  }catch(e){}
+  return false;
+}
+function setSync(st){
+  if(st==='local'&&D.storage==='fail')st='nostore';
+  syncState=st;
+  const el=$('#sync');if(!el)return;
+  const t={local:'On device',syncing:'Saving…',synced:'Backed up',error:'Not backed up',nostore:'Not saved'}[st];
+  el.textContent=t;el.className='chip'+(st==='error'||st==='nostore'?' err':'');
+}
+const nowMs=()=>Date.now();
+function touch(){
+  for(const d of arguments)dirty.add(d);
+  S.meta.updatedAt=nowMs();
+  persistLocal();
+  if(dbCol){setSync('syncing');clearTimeout(saveTimer);saveTimer=setTimeout(()=>queue(flush),120)}
+  else setSync('local');
+}
+function tomb(id){S.meta.del[id]=nowMs()}
+const docBody={
+  fuel_meta:()=>({vehicles:S.meta.vehicles,active:S.meta.active,del:S.meta.del,metaAt:S.meta.metaAt||0,updatedAt:S.meta.updatedAt}),
+  fuel_fills:()=>({items:S.fills,updatedAt:S.meta.updatedAt}),
+  fuel_expenses:()=>({items:S.expenses,updatedAt:S.meta.updatedAt}),
+  fuel_journey:()=>({odos:S.odos,trips:S.trips,updatedAt:S.meta.updatedAt})
+};
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timed out')),ms))]);
+let chain=Promise.resolve();
+function queue(fn){chain=chain.then(fn,fn).catch(()=>{});return chain}
+const errText=e=>((e&&e.code)?e.code+': ':'')+((e&&e.message)||String(e));
+function failed(e){
+  D.err=errText(e);setSync('error');
+  clearTimeout(retryTimer);retryN++;
+  retryTimer=setTimeout(()=>queue(flush),Math.min(60000,1500*Math.pow(2,retryN)));
+}
+async function flush(){
+  if(!dbCol||!dirty.size)return;
+  setSync('syncing');
+  while(dirty.size){
+    const name=dirty.values().next().value;dirty.delete(name);
+    const body=docBody[name]();
+    try{
+      await withTimeout(dbCol.doc(name).set(body),15000);
+      // Read it back: "Backed up" only shows once the cloud copy really holds this write.
+      const snap=await withTimeout(dbCol.doc(name).get(),15000);
+      const d=snap.exists?snap.data():null;
+      if(!d||(d.updatedAt||0)<body.updatedAt)throw new Error('read-back did not match for '+name);
+    }catch(e){dirty.add(name);failed(e);return}
+  }
+  retryN=0;D.err='';D.okAt=nowMs();
+  setSync('synced');
+  if(tab==='more')render();
+}
+const byId=(p,q)=>p.id<q.id?-1:p.id>q.id?1:0;
+function mergeItems(local,remote,del,dedupe){
+  const m=new Map();
+  (remote||[]).forEach(x=>m.set(x.id,x));
+  (local||[]).forEach(x=>{const y=m.get(x.id);if(!y||(x.u||0)>=(y.u||0))m.set(x.id,x)});
+  let out=[...m.values()].filter(x=>{const d=del[x.id];return !(d&&d>=(x.u||0))}).sort(byId);
+  if(dedupe){const seen=new Set();out=out.filter(x=>{const k=x.veh+'|'+x.date+'|'+x.odo+'|'+x.l;if(seen.has(k))return false;seen.add(k);return true})}
+  return out;
+}
+// The database hands objects back with keys in a different order, so compare with a key-sorted form.
+// Otherwise every sync looked like a change and rewrote the cloud copy each time the app opened.
+function canon(v){
+  if(Array.isArray(v))return '['+v.map(canon).join(',')+']';
+  if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
+  return JSON.stringify(v===undefined?null:v);
+}
+const ser=a=>canon((a||[]).slice().sort(byId));
+async function pull(){
+  if(!dbCol)return;
+  lastPull=nowMs();
+  let snaps;
+  try{snaps=await Promise.all(NAMES.map(n=>withTimeout(dbCol.doc(n).get(),12000)))}
+  catch(e){D.err=errText(e);setSync(dirty.size?'error':'local');return}
+  const md=snaps[0].exists?snaps[0].data():null,fd=snaps[1].exists?snaps[1].data():null,ed=snaps[2].exists?snaps[2].data():null,jd=snaps[3].exists?snaps[3].data():null;
+  D.remote={fills:fd&&fd.items?fd.items.length:0,expenses:ed&&ed.items?ed.items.length:0};
+  const del=Object.assign({},(md&&md.del)||{});
+  Object.keys(S.meta.del).forEach(k=>{del[k]=Math.max(del[k]||0,S.meta.del[k])});
+  const fills=mergeItems(S.fills,fd&&fd.items,del,true),exps=mergeItems(S.expenses,ed&&ed.items,del,false);
+  const odos=mergeItems(S.odos,jd&&jd.odos,del,false),trips=mergeItems(S.trips,jd&&jd.trips,del,false);
+  const remoteMetaAt=md?(md.metaAt||md.updatedAt||0):0,localMetaAt=S.meta.metaAt||0;
+  let vehicles=S.meta.vehicles,active=S.meta.active,metaAt=localMetaAt;
+  if(md&&Array.isArray(md.vehicles)&&md.vehicles.length&&remoteMetaAt>localMetaAt){vehicles=md.vehicles;metaAt=remoteMetaAt}
+  const changedLocal=ser(fills)!==ser(S.fills)||ser(exps)!==ser(S.expenses)||ser(odos)!==ser(S.odos)||ser(trips)!==ser(S.trips)||canon(vehicles)!==canon(S.meta.vehicles)||canon(del)!==canon(S.meta.del);
+  S.fills=fills;S.expenses=exps;S.odos=odos;S.trips=trips;S.meta.vehicles=vehicles;S.meta.del=del;S.meta.metaAt=metaAt;
+  if(md&&md.updatedAt&&md.updatedAt>S.meta.updatedAt)S.meta.updatedAt=md.updatedAt;
+  fixActive();
+  if(changedLocal){persistLocal();render()}
+  // push whatever the cloud copy is missing
+  if(!md||ser(fills)!==ser(fd&&fd.items))dirty.add('fuel_fills');
+  if(!md||ser(exps)!==ser(ed&&ed.items))dirty.add('fuel_expenses');
+  if(ser(odos)!==ser(jd&&jd.odos)||ser(trips)!==ser(jd&&jd.trips))dirty.add('fuel_journey');
+  if(!md||canon(vehicles)!==canon(md.vehicles)||canon(del)!==canon(md.del||{})||metaAt!==(md.metaAt||0))dirty.add('fuel_meta');
+  if(dirty.size){if(!md||dirty.has('fuel_fills')||dirty.has('fuel_expenses')||dirty.has('fuel_journey')){S.meta.updatedAt=Math.max(S.meta.updatedAt,nowMs())}persistLocal();await flush()}
+  else{D.err='';D.okAt=nowMs();setSync('synced');if(tab==='more')render()}
+}
+async function initDb(){
+  try{
+    const c=window.claude;
+    if(!c||!c.use){D.db='no runtime';setSync('local');return}
+    const got=await withTimeout(Promise.all([c.use('db'),c.use('user')]),12000);
+    const db=got[0],user=got[1];
+    if(!db){D.db='database not available in this view';setSync('local');return}
+    if(!user){D.db='user not available in this view';setSync('local');return}
+    const id=await user.id();
+    if(!id){D.db='not signed in';setSync('local');return}
+    dbCol=db.collection('data/users/'+id);
+    D.db='connected';
+    setSync('syncing');
+    await queue(pull);
+  }catch(e){D.db='could not connect ('+errText(e)+')';D.err=errText(e);setSync(dirty.size?'error':'local')}
+}
+function wake(){
+  if(document.visibilityState==='hidden'){if(dbCol&&dirty.size)queue(flush);return}
+  if(!dbCol){if(D.db!=='connected')initDb();return}
+  if(dirty.size)queue(flush);
+  else if(nowMs()-lastPull>20000)queue(pull);
+}
+document.addEventListener('visibilitychange',wake);
+window.addEventListener('pagehide',()=>{if(dbCol&&dirty.size)queue(flush)});
+window.addEventListener('online',wake);
+window.addEventListener('focus',wake);
+
+/* ---------- small helpers ---------- */
+let toastT=null;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
+const ICON={
+  overview:'<svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 1 16 0"/><path d="M12 13l4-4"/><path d="M5 19h14"/></svg>',
+  trends:'<svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 14l3-3 3 2 4-5"/></svg>',
+  log:'<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  trips:'<svg viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>',
+  more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>'
+};
+/* ---------- icons, gauge and hero cluster ---------- */
+const SV={
+  fuel:'<path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M3 22h12"/><path d="M4 9h10"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L18 5"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  drop:'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  park:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9.5 17V7.5H13a3 3 0 0 1 0 6H9.5"/>',
+  road:'<path d="M5 21 9 3"/><path d="M19 21 15 3"/><path d="M12 5v3"/><path d="M12 11v3"/><path d="M12 17v3"/>',
+  tyre:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6"/><path d="M12 15v6"/><path d="M3 12h6"/><path d="M15 12h6"/>',
+  tag:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/>'
+};
+const ART='<div class="art"><svg viewBox="0 0 24 24" aria-hidden="true">'+SV.fuel+'</svg></div>';
+function icoChip(name,cls){return '<span class="chipi '+cls+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+(SV[name]||SV.tag)+'</svg></span>'}
+const CAT_ICON={'Service':'wrench','Insurance':'shield','Repair':'wrench','Tyres':'tyre','Toll / FASTag':'road','Parking':'park','Wash':'drop','Accessories':'tag','PUC / Tax':'file','Other':'tag'};
+function chip(kind,cat){return kind==='fuel'?icoChip('fuel','f'):icoChip(CAT_ICON[cat]||'tag','x')}
+function rchip(label){
+  const n=/insur/i.test(label)?'shield':/puc/i.test(label)?'file':'wrench';
+  return icoChip(n,'f');
+}
+
+// Half-circle mileage dial. Scale tops out just above the best fill so the needle always has room.
+function gaugeSvg(avg,best,last){
+  const cx=120,cy=118,r=92;
+  const max=Math.max(10,Math.ceil(((best!=null?best:avg)*1.15)/5)*5);
+  const P=f=>{const a=Math.PI*(1-f);return [cx+r*Math.cos(a),cy-r*Math.sin(a)]};
+  const f=Math.max(0,Math.min(1,avg/max)),e=P(f);
+  let g='<defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g1)"/><stop offset="1" style="stop-color:var(--g2)"/></linearGradient></defs>';
+  g+='<path class="g-track" d="M'+(cx-r)+' '+cy+'A'+r+' '+r+' 0 0 1 '+(cx+r)+' '+cy+'"/>';
+  for(let k=0;k<=max;k++){
+    const a=Math.PI*(1-k/max),major=k%5===0,r1=r+11,r2=r+(major?19:15);
+    g+='<line class="g-tick'+(major?' maj':'')+'" x1="'+(cx+r1*Math.cos(a)).toFixed(1)+'" y1="'+(cy-r1*Math.sin(a)).toFixed(1)+'" x2="'+(cx+r2*Math.cos(a)).toFixed(1)+'" y2="'+(cy-r2*Math.sin(a)).toFixed(1)+'"/>';
+  }
+  if(f>0)g+='<path class="g-fill draw" pathLength="1" d="M'+(cx-r)+' '+cy+'A'+r+' '+r+' 0 0 1 '+e[0].toFixed(2)+' '+e[1].toFixed(2)+'"/>';
+  if(last!=null){const p=P(Math.max(0,Math.min(1,last/max)));g+='<circle class="g-last" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="6"/>'}
+  g+='<text class="g-end" x="'+(cx-r)+'" y="'+(cy+22)+'" text-anchor="middle">0</text><text class="g-end" x="'+(cx+r)+'" y="'+(cy+22)+'" text-anchor="middle">'+max+'</text>';
+  g+='<text class="g-num" x="'+cx+'" y="'+(cy-8)+'" text-anchor="middle">'+fmtN(avg,1)+'</text><text class="g-unit" x="'+cx+'" y="'+(cy+16)+'" text-anchor="middle">km/l average</text>';
+  return g;
+}
+function cluster(v,s,rows){
+  const valid=rows.filter(r=>r.kmpl!=null);
+  let h='<div class="card cluster"><div class="cl-head"><div><div class="cl-sub">'+esc(v.fuel||'')+(v.tank?' · '+esc(v.tank)+' L tank':'')+'</div><div class="cl-name">'+esc(v.name)+'</div></div>'+(s.lastOdo!=null?odoHtml(s.lastOdo):'')+'</div>';
+  if(s.avgKmpl!=null){
+    const d=s.lastKmpl!=null&&valid.length>1?s.lastKmpl-s.avgKmpl:null;
+    h+='<svg class="gauge" viewBox="0 0 240 146" role="img" aria-label="Average mileage '+fmtN(s.avgKmpl,1)+' kilometres per litre">'+gaugeSvg(s.avgKmpl,s.best,s.lastKmpl)+'</svg>'+
+      '<div class="cl-stats"><div><span>Best</span><b>'+fmtN(s.best,1)+'</b></div><div><span>Worst</span><b>'+fmtN(s.worst,1)+'</b></div>'+
+      '<div><span>Last fill</span><b>'+(s.lastKmpl!=null?fmtN(s.lastKmpl,1):'—')+'</b>'+(d!=null?'<em class="'+(d>=0?'up':'down')+'">'+(d>=0?'▲':'▼')+fmtN(Math.abs(d),1)+'</em>':'')+'</div>'+
+      (v.tank>0?'<div><span>Full tank</span><b>~'+fmtN(Math.round(v.tank*s.avgKmpl),0)+' km</b></div>':'')+'</div>';
+  }else{
+    h+='<p class="cl-empty">Mileage shows up after your second full-tank fill. Turn on Full tank each time you fill to the brim.</p>';
+  }
+  return h+'</div>';
+}
+function odoHtml(n){
+  const s=String(Math.round(n)).padStart(6,'0');
+  return '<div class="odo" role="img" aria-label="Odometer '+Math.round(n)+' kilometres">'+[...s].map(d=>'<i>'+d+'</i>').join('')+'<span>km</span></div>';
+}
+const pillIcon={ok:'✓',soon:'!',bad:'×'};
+
+/* ---------- charts ---------- */
+const defs={},sel={};
+function niceBounds(min,max,n){
+  n=n||4;
+  if(min===max){min-=1;max+=1}
+  const raw=(max-min)/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),nm=raw/mag;
+  const step=(nm<=1?1:nm<=2?2:nm<=2.5?2.5:nm<=5?5:10)*mag;
+  const lo=Math.floor(min/step+1e-9)*step,hi=Math.ceil(max/step-1e-9)*step;
+  const ticks=[];for(let v=lo;v<=hi+step/2;v+=step)ticks.push(+v.toFixed(6));
+  const dec=Number.isInteger(+step.toFixed(6))?0:(Math.abs(step*10-Math.round(step*10))<1e-6?1:2);
+  return {lo,hi,ticks,dec};
+}
+const compact=v=>v>=10000?(v/1000)+'K':fmtN(v,0);
+function roundTop(x,y,w,h,r){
+  r=Math.min(r,h,w/2);
+  return 'M'+x+' '+(y+h)+'V'+(y+r)+'Q'+x+' '+y+' '+(x+r)+' '+y+'H'+(x+w-r)+'Q'+(x+w)+' '+y+' '+(x+w)+' '+(y+r)+'V'+(y+h)+'Z';
+}
+function lineChart(id,pts,o){
+  const W=360,H=210,ml=42,mr=14,mt=16,mb=26,n=pts.length;
+  const ys0=pts.map(p=>p.y);
+  let mn=Math.min.apply(null,ys0),mx=Math.max.apply(null,ys0);
+  if(o.avg!=null){mn=Math.min(mn,o.avg);mx=Math.max(mx,o.avg)}
+  const nb=niceBounds(mn,mx);
+  const X=i=>n===1?ml+(W-ml-mr)/2:ml+(W-ml-mr)*i/(n-1);
+  const Y=v=>mt+(H-mt-mb)*(1-(v-nb.lo)/(nb.hi-nb.lo));
+  const xs=pts.map((_,i)=>X(i)),ys=pts.map(p=>Y(p.y));
+  const i0=sel[id]!=null&&sel[id]<n?sel[id]:n-1;
+  defs[id]={kind:'line',n,W,xs,ys,readout:o.readout,hit:{ml,mr}};
+  let g='<defs><linearGradient id="wg-'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--c1);stop-opacity:.3"/><stop offset="1" style="stop-color:var(--c1);stop-opacity:0"/></linearGradient></defs>';
+  nb.ticks.forEach((t,k)=>{
+    const y=Y(t);
+    g+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" class="'+(k===0?'axis':'grid')+'"/>'+
+       '<text x="'+(ml-6)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" class="tick">'+fmtN(t,nb.dec)+'</text>';
+  });
+  const idxs=n===1?[0]:n===2?[0,1]:[0,Math.floor((n-1)/2),n-1];
+  idxs.forEach((k,j)=>{
+    const anc=n===1?'middle':j===0?'start':j===idxs.length-1?'end':'middle';
+    g+='<text x="'+xs[k].toFixed(1)+'" y="'+(H-8)+'" text-anchor="'+anc+'" class="tick">'+esc(pts[k].lab)+'</text>';
+  });
+  if(o.avg!=null){
+    const y=Y(o.avg);
+    g+='<line class="avg" x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'"/>';
+  }
+  if(n>1){
+    const d='M'+xs.map((x,i)=>x.toFixed(1)+' '+ys[i].toFixed(1)).join('L');
+    g+='<path class="wash" style="fill:url(#wg-'+id+');opacity:1" d="'+d+'L'+xs[n-1].toFixed(1)+' '+Y(nb.lo).toFixed(1)+'L'+xs[0].toFixed(1)+' '+Y(nb.lo).toFixed(1)+'Z"/><path class="line draw" pathLength="1" d="'+d+'"/>';
+  }
+  g+='<line class="selline" id="'+id+'-sl" x1="'+xs[i0].toFixed(1)+'" x2="'+xs[i0].toFixed(1)+'" y1="'+mt+'" y2="'+(H-mb)+'"/>'+
+     '<circle class="selpt" id="'+id+'-sp" cx="'+xs[i0].toFixed(1)+'" cy="'+ys[i0].toFixed(1)+'" r="5"/>';
+  g+='<rect class="plot-hit" data-chart="'+id+'" x="0" y="0" width="'+W+'" height="'+H+'" fill="transparent"/>';
+  return '<div class="ro" id="ro-'+id+'">'+o.readout(i0)+'</div>'+
+    '<svg class="ch" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria)+'">'+g+'</svg>';
+}
+function barChart(id,months,o){
+  const W=360,H=210,ml=44,mr=10,mt=16,mb=26,n=months.length;
+  const mx=Math.max.apply(null,months.map(m=>m.fuel+m.other).concat([1]));
+  const nb=niceBounds(0,mx);
+  const band=(W-ml-mr)/n,bw=Math.min(24,band*0.7);
+  const Y=v=>mt+(H-mt-mb)*(1-v/nb.hi);
+  const xs=months.map((_,i)=>ml+band*(i+.5));
+  const i0=sel[id]!=null&&sel[id]<n?sel[id]:n-1;
+  defs[id]={kind:'bar',n,W,xs,band,mt,H,mb,readout:o.readout,hit:{ml,mr}};
+  let g='';
+  g+='<rect class="selband" id="'+id+'-sb" x="'+(xs[i0]-band/2).toFixed(1)+'" y="'+mt+'" width="'+band.toFixed(1)+'" height="'+(H-mt-mb)+'" rx="4"/>';
+  nb.ticks.forEach((t,k)=>{
+    const y=Y(t);
+    g+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" class="'+(k===0?'axis':'grid')+'"/>'+
+       '<text x="'+(ml-6)+'" y="'+(y+4).toFixed(1)+'" text-anchor="end" class="tick">'+compact(t)+'</text>';
+  });
+  months.forEach((m,i)=>{
+    const x=+(xs[i]-bw/2).toFixed(1),base=Y(0);
+    const hasO=m.other>0,hasF=m.fuel>0;
+    if(hasF){
+      const top=Y(m.fuel),h=base-top;
+      if(hasO)g+='<rect class="b1" x="'+x+'" y="'+top.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'"/>';
+      else g+='<path class="b1" d="'+roundTop(x,+top.toFixed(1),+bw.toFixed(1),+h.toFixed(1),4)+'"/>';
+    }
+    if(hasO){
+      const yb=hasF?Y(m.fuel)-2:base,top=Y(m.fuel+m.other),h=yb-top;
+      if(h>0.5)g+='<path class="b2" d="'+roundTop(x,+top.toFixed(1),+bw.toFixed(1),+h.toFixed(1),4)+'"/>';
+    }
+    if(n<=7||i%2===(n-1)%2){
+      g+='<text x="'+xs[i].toFixed(1)+'" y="'+(H-8)+'" text-anchor="middle" class="tick">'+MON[+m.ym.slice(5,7)-1]+'</text>';
+    }
+  });
+  g+='<rect class="plot-hit" data-chart="'+id+'" x="0" y="0" width="'+W+'" height="'+H+'" fill="transparent"/>';
+  return '<div class="ro" id="ro-'+id+'">'+o.readout(i0)+'</div>'+
+    '<svg class="ch" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.aria)+'">'+g+'</svg>'+
+    '<div class="legend"><span><i style="background:var(--c1)"></i>Fuel</span><span><i style="background:var(--c2)"></i>Other costs</span></div>';
+}
+function selectPoint(id,i){
+  const d=defs[id];if(!d)return;
+  i=Math.max(0,Math.min(d.n-1,i));
+  if(sel[id]===i)return;
+  sel[id]=i;
+  const ro=$('#ro-'+id);if(ro)ro.innerHTML=d.readout(i);
+  if(d.kind==='line'){
+    const sl=$('#'+id+'-sl'),sp=$('#'+id+'-sp');
+    if(sl){sl.setAttribute('x1',d.xs[i]);sl.setAttribute('x2',d.xs[i])}
+    if(sp){sp.setAttribute('cx',d.xs[i]);sp.setAttribute('cy',d.ys[i])}
+  }else{
+    const sb=$('#'+id+'-sb');if(sb)sb.setAttribute('x',d.xs[i]-d.band/2);
+  }
+}
+function plotIndex(el,clientX){
+  const d=defs[el.dataset.chart];if(!d)return null;
+  const r=el.getBoundingClientRect();
+  const x=(clientX-r.left)/r.width*d.W;
+  let best=0,bd=1e9;
+  d.xs.forEach((px,i)=>{const dd=Math.abs(px-x);if(dd<bd){bd=dd;best=i}});
+  return best;
+}
+function tableHtml(head,rows){
+  return '<details class="tbl"><summary>View as table</summary><div class="scroll"><table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';
+}
+function spark(vals){
+  if(vals.length<2)return '';
+  const W=110,H=40,p=5,mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),sp=mx-mn||1;
+  const xs=vals.map((_,i)=>p+(W-2*p)*i/(vals.length-1)),ys=vals.map(v=>H-p-(H-2*p)*(v-mn)/sp);
+  const d='M'+xs.map((x,i)=>x.toFixed(1)+' '+ys[i].toFixed(1)).join('L');
+  return '<svg class="spark ch" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" aria-hidden="true" style="width:'+W+'px">'+
+    '<path class="wash" d="'+d+'L'+xs[xs.length-1].toFixed(1)+' '+H+'L'+xs[0].toFixed(1)+' '+H+'Z"/><path class="line" d="'+d+'"/>'+
+    '<circle class="selpt" cx="'+xs[xs.length-1].toFixed(1)+'" cy="'+ys[ys.length-1].toFixed(1)+'" r="4"/></svg>';
+}
+
+/* ---------- views ---------- */
+function viewOverview(){
+  const v=veh(),rows=computeFills(vf()),exps=vs(),s=summarize(rows,exps,todayIso());
+  {const lr=lastOdoReading();if(lr!=null&&(s.lastOdo==null||lr>s.lastOdo))s.lastOdo=lr}
+  if(!rows.length&&!exps.length){
+    return '<div class="stack"><div class="card empty">'+ART+'<h2>Log your first fill-up</h2>'+
+      '<p>Enter litres, price and the odometer after you fill the tank. Mileage and cost per km appear from the second full tank.</p>'+
+      '<div class="btns"><button class="btn pri" data-act="add" type="button">Add a fill-up</button>'+
+      '<button class="btn" data-act="import" type="button">Import from Fuelio</button></div></div></div>';
+  }
+  let h='<div class="stack">';
+  h+=cluster(v,s,rows);
+  // stats
+  const st=[
+    ['Fuel cost per km',s.cpk!=null?inr(s.cpk,2):'—',''],
+    ['All-in cost per km',s.allCpk!=null?inr(s.allCpk,2):'—',''],
+    ['Spent this month',inr(s.monthSpend,0),''],
+    ['Last 30 days',inr(s.last30,0),''],
+    ['Average fuel price',s.avgPpl!=null?inr(s.avgPpl,2):'—','/L'],
+    ['Distance logged',fmtN(s.distance,0),'km'],
+    ['Fuel bought',fmtN(s.totalL,1),'L'],
+    ['Fill-ups',String(s.n),'']
+  ];
+  h+='<div class="card grid2">'+st.map(x=>'<div class="stat"><div class="label">'+x[0]+'</div><div class="v">'+x[1]+(x[2]?'<small>'+x[2]+'</small>':'')+'</div></div>').join('')+'</div>';
+  h+=tripCard(s,rows);
+  // reminders
+  const up=upcoming(v,s.lastOdo,todayIso());
+  h+='<div class="card"><h2>Coming up</h2>';
+  if(up.length){
+    h+=up.map(u=>'<div class="rem"><div class="remi">'+rchip(u.label)+'<div>'+esc(u.label)+'<small>'+esc(u.when)+'</small></div></div><span class="pill '+u.state+'"><span aria-hidden="true">'+pillIcon[u.state]+'</span>'+esc(u.detail)+'</span></div>').join('');
+  }else h+='<p class="sub" style="margin:6px 0 10px">Add insurance, PUC and service dates to get a countdown here.</p>';
+  h+='<div class="btns-row" style="margin-top:6px"><button class="btn sm" data-act="veh-edit" data-id="'+esc(v.id)+'" type="button">Edit reminders</button>'+
+     '<button class="btn sm" data-act="add-service" type="button">Log a service</button></div></div>';
+  // recent
+  const recent=rows.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.odo-a.odo).slice(0,3);
+  if(recent.length){
+    h+='<div class="card"><h2>Recent fill-ups</h2>'+recent.map(fillRow).join('')+
+       '<button class="btn sm ghost" data-act="tab" data-tab="log" type="button" style="margin-top:6px">See full log</button></div>';
+  }
+  return h+'</div>';
+}
+function tripCard(s,rows){
+  const lastP=rows.length?rows[rows.length-1]:null;
+  const kmpl=s.avgKmpl!=null?Math.round(s.avgKmpl*10)/10:'';
+  const ppl=lastP&&lastP.ppl>0?lastP.ppl:(s.avgPpl!=null?r2(s.avgPpl):'');
+  return '<details class="card trip"><summary><span class="remi">'+icoChip('road','f')+'<span><b>Trip cost</b><small>Estimate the fuel for a drive</small></span></span>'+
+    '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="trip-body">'+
+    '<div class="sub">Uses your own mileage and latest price. Change either one if the road is different.</div>'+
+    '<div class="two" style="margin-top:12px">'+fld('Distance (km)','t-km','','inputmode="decimal" placeholder="e.g. 620"')+fld('People sharing','t-people','1','inputmode="numeric"')+'</div>'+
+    '<div class="two" style="margin-top:10px">'+fld('Mileage (km/l)','t-kmpl',kmpl,'inputmode="decimal"')+fld('Fuel price (₹/L)','t-price',ppl,'inputmode="decimal"')+'</div>'+
+    '<div style="margin-top:10px">'+fld('Tolls and other costs (₹)','t-extra','','inputmode="decimal" placeholder="0"')+'</div>'+
+    '<div style="margin-top:10px">'+sw('t-round','Round trip','Counts the distance twice',false)+'</div>'+
+    '<div class="trip-out" id="t-out"><p class="hint">Enter a distance to see the estimate.</p></div></div></details>';
+}
+function tripOut(){
+  const out=document.getElementById('t-out');if(!out)return;
+  const r=tripCost({km:num(val('t-km')),kmpl:num(val('t-kmpl')),ppl:num(val('t-price')),extra:num(val('t-extra')),people:num(val('t-people')),round:chk('t-round')});
+  if(!r){out.innerHTML='<p class="hint">Enter a distance, mileage and price to see the estimate.</p>';return}
+  out.innerHTML='<div class="trip-total"><span class="label">Estimated total</span><b>'+inr(r.total,0)+'</b></div>'+
+    '<div class="rem"><span>Distance</span><b class="num">'+fmtN(r.dist,0)+' km</b></div>'+
+    '<div class="rem"><span>Fuel needed</span><b class="num">'+fmtN(r.litres,1)+' L</b></div>'+
+    '<div class="rem"><span>Fuel cost</span><b class="num">'+inr(r.fuel,0)+'</b></div>'+
+    (r.extra>0?'<div class="rem"><span>Tolls and other</span><b class="num">'+inr(r.extra,0)+'</b></div>':'')+
+    (r.people>1?'<div class="rem"><span>Each of '+r.people+'</span><b class="num">'+inr(r.each,0)+'</b></div>':'')+
+    '<div class="rem"><span>Cost per km</span><b class="num">'+inr(r.perKm,2)+'</b></div>';
+}
+function fillRow(f){
+  const right=f.kmpl!=null?fmtN(f.kmpl,1)+' km/l':(f.missed?'missed fill before':f.full?'first full tank':'partial fill');
+  return '<button class="row" type="button" data-act="edit" data-kind="fill" data-id="'+esc(f.id)+'">'+chip('fuel')+
+    '<span class="mid"><b>'+fmtShort(f.date)+'</b> · Fill-up'+(f.grade?' · '+esc(f.grade):'')+'<small>'+fmtN(f.l,2)+' L at '+inr(f.ppl,2)+' · '+fmtN(f.odo,0)+' km</small></span>'+
+    '<span class="end"><b>'+inr(f.total,0)+'</b><small>'+right+'</small></span></button>';
+}
+function expRow(e){
+  const cr=isCredit(e);
+  return '<button class="row" type="button" data-act="edit" data-kind="exp" data-id="'+esc(e.id)+'">'+chip('exp',e.cat)+
+    '<span class="mid"><b>'+fmtShort(e.date)+'</b> · '+(cr?'Money in · ':'')+esc(e.cat)+'<small>'+esc(e.note||'No note')+(e.odo?' · '+fmtN(e.odo,0)+' km':'')+(e.gapKm!=null?' · +'+fmtN(e.gapKm,0)+' km':'')+'</small></span>'+
+    '<span class="end"><b'+(cr?' style="color:var(--good)"':'')+'>'+(cr?'+':'')+inr(e.amount,0)+'</b></span></button>';
+}
+function serviceCard(sv){
+  if(!sv.last)return '<div class="card"><h2>Service history</h2><p class="sub" style="margin:6px 0 12px">No services logged yet. Log one to track the gap between services and reset your next-service reminder.</p><button class="btn pri" data-act="add-service" type="button">Log a service</button></div>';
+  const l=sv.last;
+  return '<div class="card"><div class="label">Last service</div><div class="vehline"><b class="num" style="font-size:22px">'+fmtDate(l.date)+'</b>'+(l.odo?'<span class="sub">at '+fmtN(l.odo,0)+' km</span>':'')+'</div>'+
+    '<div class="hero-sub">'+(sv.kmSince!=null?'<span>Since then <b>'+fmtN(sv.kmSince,0)+' km</b></span>':'')+
+    '<span><b>'+fmtN(sv.daysSince,0)+' days</b> ago</span><span>'+sv.list.length+' service'+(sv.list.length===1?'':'s')+' · <b>'+inr(sv.total,0)+'</b></span></div>'+
+    '<button class="btn pri" data-act="add-service" type="button" style="margin-top:14px">Log a service</button></div>';
+}
+const isToll=e=>e.cat==='Toll / FASTag'||/^FASTag\b/.test(e.note||'');
+function plazaOf(e){const p=String(e.note||'').split(' · ');return p[0]==='FASTag'&&p[1]?p[1]:'Other / manual'}
+function tagBalance(list,v){
+  if(!v||!v.tagBal||!(v.tagBal.date))return null;
+  const b=v.tagBal;let amt=Number(b.amt)||0;
+  list.forEach(e=>{if(e.date>b.date)amt+=isCredit(e)?e.amount:-e.amount});
+  return amt;
+}
+function tollCard(all,today){
+  const v=veh();
+  const list=all.filter(e=>!isCredit(e)),cr=all.filter(isCredit);
+  const bal=tagBalance(all,v);
+  const balBlock=bal!=null?'<div class="hero-sub" style="margin-top:10px"><span>Estimated balance <b style="color:'+(bal<100?'var(--bad)':'var(--ink)')+'">'+inr(bal,0)+'</b></span><span class="sub">from '+inr(v.tagBal.amt,0)+' on '+fmtDate(v.tagBal.date)+'</span></div>':'';
+  const btns='<div class="btns-row" style="margin-top:14px"><button class="btn pri" data-act="add-toll" type="button">Add a toll</button><button class="btn" data-act="add-recharge" type="button">Add a recharge</button><button class="btn ghost" data-act="set-bal" type="button">'+(bal!=null?'Update balance':'Set balance')+'</button></div>';
+  if(!list.length&&!cr.length)return '<div class="card"><h2>FASTag</h2><p class="sub" style="margin:6px 0 4px">No tolls or recharges logged yet.</p>'+balBlock+btns+'</div>';
+  const ym=today.slice(0,7),t=dayNum(today);
+  const tot=sum(list,e=>e.amount),rech=sum(cr,e=>e.amount),mon=sum(list.filter(e=>e.date.slice(0,7)===ym),e=>e.amount);
+  const l30=sum(list.filter(e=>{const d=t-dayNum(e.date);return d>=0&&d<30}),e=>e.amount);
+  const by={};list.forEach(e=>{const k=plazaOf(e);const o=by[k]||(by[k]={n:0,amt:0});o.n++;o.amt+=e.amount});
+  const top=Object.keys(by).map(k=>({k:k,n:by[k].n,amt:by[k].amt})).sort((a,b)=>b.amt-a.amt).slice(0,6);
+  const mx=top.length?top[0].amt:1;
+  let h='<div class="card"><div class="label">FASTag and tolls spent</div><div class="vehline"><b class="num" style="font-size:26px">'+inr(tot,0)+'</b><span class="sub">'+list.length+' charge'+(list.length===1?'':'s')+(list.length?' · avg '+inr(tot/list.length,0):'')+'</span></div>'+
+    '<div class="hero-sub"><span>Recharged <b style="color:var(--good)">'+inr(rech,0)+'</b></span><span>This month <b>'+inr(mon,0)+'</b></span><span>Last 30 days <b>'+inr(l30,0)+'</b></span></div>'+balBlock;
+  if(top.length){
+    h+='<div class="divider" style="margin:14px 0 8px"></div><div class="label" style="margin-bottom:6px">Where it goes</div>';
+    top.forEach(x=>{
+      h+='<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.k)+' <span class="sub">· '+x.n+'×</span></span><b>'+inr(x.amt,0)+'</b></div>'+
+        '<div style="height:6px;border-radius:3px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:3px;background:var(--c1);width:'+Math.max(3,Math.round(x.amt/mx*100))+'%"></div></div></div>';
+    });
+  }
+  return h+btns+'</div>';
+}
+function openBal(){
+  const v=veh(),b=v.tagBal||{amt:'',date:todayIso()};
+  openSheet('<div class="sheet-h"><h2>FASTag balance</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<p class="hint">Enter the balance shown in your FASTag app. Tankbook then adds recharges and subtracts tolls after that date.</p>'+
+    '<div class="two">'+fld('Balance ₹','b-amt',b.amt,'inputmode="decimal" placeholder="0"')+fld('As of','b-date',b.date,'type="date"')+'</div>'+
+    '<p class="err" id="f-err" role="alert"></p>'+
+    '<button class="btn pri" data-act="save-bal" type="button">Save</button>');
+}
+function saveBal(){
+  const amt=num(val('b-amt')),date=val('b-date');
+  if(!(amt>=0))return showErr('Enter the balance.');
+  if(!date)return showErr('Pick a date.');
+  veh().tagBal={amt:r2(amt),date};S.meta.metaAt=nowMs();
+  touch('fuel_meta');closeSheet();render();toast('Balance saved');
+}
+function viewLog(){
+  const rows=computeFills(vf()),exps=ve();
+  const today=todayIso();
+  const sv=serviceInfo(exps.filter(e=>!isCredit(e)),summarize(rows,exps.filter(e=>!isCredit(e)),today).lastOdo,today);
+  let items=[];
+  if(logFilter==='all'||logFilter==='fuel')items=items.concat(rows.map(r=>({k:'f',d:r.date,o:r.odo,x:r})));
+  if(logFilter==='all'||logFilter==='exp')items=items.concat(exps.map(e=>({k:'e',d:e.date,o:e.odo||0,x:e})));
+  if(logFilter==='svc')items=sv.list.map(e=>({k:'e',d:e.date,o:e.odo||0,x:e}));
+  if(logFilter==='toll')items=exps.filter(isToll).map(e=>({k:'e',d:e.date,o:e.odo||0,x:e}));
+  items.sort((a,b)=>b.d.localeCompare(a.d)||b.o-a.o);
+  const inExp=logFilter==='exp'||logFilter==='toll'||logFilter==='svc';
+  const segBtn=(f,on)=>'<button type="button" data-act="logf" data-f="'+f[0]+'" aria-pressed="'+on+'">'+f[1]+'</button>';
+  let h='<div class="stack"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px"><div class="seg" role="group" aria-label="Filter">'+
+    [['all','All'],['fuel','Fuel'],['exp','Expenses']].map(f=>segBtn(f,f[0]==='exp'?inExp:logFilter===f[0])).join('')+'</div>'+
+    (inExp?'<div class="seg" role="group" aria-label="Expense type">'+[['exp','All expenses'],['toll','FASTag'],['svc','Service']].map(f=>segBtn(f,logFilter===f[0])).join('')+'</div>':'')+'</div>';
+  if(logFilter==='svc')h+=serviceCard(sv);
+  if(logFilter==='toll')h+=tollCard(exps.filter(isToll),today);
+  if(!items.length)return h+(logFilter==='svc'||logFilter==='toll'?'':'<div class="card empty">'+ART+'<h2>Nothing here yet</h2><p>Tap Add to log a fill-up or an expense.</p></div>')+'</div>';
+  const shown=items.slice(0,logLimit);
+  let cur='',buf='',tot=0,html='';
+  const flushM=()=>{if(cur)html+='<div class="month-h"><span>'+fmtMonth(cur)+'</span><span>'+inr(tot,0)+'</span></div><div class="card" style="padding:4px 16px">'+buf+'</div>'};
+  shown.forEach(it=>{
+    const ym=it.d.slice(0,7);
+    if(ym!==cur){flushM();cur=ym;buf='';tot=0}
+    tot+=it.k==='f'?it.x.total:(isCredit(it.x)?0:it.x.amount);
+    buf+=it.k==='f'?fillRow(it.x):expRow(it.x);
+  });
+  flushM();
+  h+=html;
+  if(items.length>logLimit)h+='<button class="btn" data-act="more-log" type="button">Show older entries</button>';
+  return h+'</div>';
+}
+function viewTrends(){
+  const rows=computeFills(vf()),exps=vs();
+  if(!rows.length&&!exps.length)return '<div class="stack"><div class="card empty">'+ART+'<h2>Charts appear here</h2><p>Log a few fill-ups and your mileage, spending and fuel price trends will show up.</p><div class="btns"><button class="btn pri" data-act="add" type="button">Add a fill-up</button></div></div></div>';
+  const s=summarize(rows,exps,todayIso());
+  let h='<div class="stack">';
+  // mileage
+  const valid=rows.filter(r=>r.kmpl!=null).slice(-24);
+  h+='<div class="card"><h2>Mileage per fill-up</h2><div class="sub">km per litre, full tank to full tank.'+(s.avgKmpl!=null?' The grey line is your average, '+fmtN(s.avgKmpl,1)+'.':'')+' Tap or drag the chart to read a value.</div>';
+  if(valid.length){
+    const pts=valid.map(r=>({lab:fmtShort(r.date),y:r.kmpl,r}));
+    h+='<div id="c-mil">'+lineChart('mil',pts,{avg:s.avgKmpl,aria:'Line chart of km per litre for the last '+pts.length+' fill-ups',
+      readout:i=>'<b>'+fmtN(pts[i].y,1)+' km/l</b> <small>'+fmtDate(pts[i].r.date)+' · '+fmtN(pts[i].r.dist,0)+' km on '+fmtN(pts[i].r.segL,1)+' L</small>'})+'</div>'+
+      tableHtml(['Date','km','Litres','km/l'],valid.slice(-12).reverse().map(r=>[fmtDate(r.date),fmtN(r.dist,0),fmtN(r.segL,1),fmtN(r.kmpl,1)]));
+  }else h+='<p class="sub" style="margin:14px 0 0">Needs two full-tank fills.</p>';
+  h+='</div>';
+  // monthly
+  const ms=monthly(rows,exps,12);
+  h+='<div class="card"><h2>Monthly spend</h2><div class="sub">Fuel and other costs, in rupees.</div>';
+  if(ms.length){
+    h+='<div id="c-mon">'+barChart('mon',ms,{aria:'Stacked bar chart of monthly spend, last '+ms.length+' months',
+      readout:i=>'<b>'+inr(ms[i].fuel+ms[i].other,0)+'</b> <small>'+fmtMonth(ms[i].ym)+' · fuel '+inr(ms[i].fuel,0)+' · other '+inr(ms[i].other,0)+'</small>'})+'</div>'+
+      tableHtml(['Month','Fuel','Other','Total'],ms.slice().reverse().map(m=>[fmtMonth(m.ym),inr(m.fuel,0),inr(m.other,0),inr(m.fuel+m.other,0)]));
+  }
+  h+='</div>';
+  // price
+  const pr=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).filter(r=>r.ppl>0).slice(-24);
+  h+='<div class="card"><h2>Fuel price paid</h2><div class="sub">Rupees per litre at each fill-up.</div>';
+  if(pr.length){
+    const pts=pr.map(r=>({lab:fmtShort(r.date),y:r.ppl,r}));
+    h+='<div id="c-ppl">'+lineChart('ppl',pts,{aria:'Line chart of fuel price per litre, last '+pts.length+' fill-ups',
+      readout:i=>'<b>'+inr(pts[i].y,2)+'/L</b> <small>'+fmtDate(pts[i].r.date)+(pts[i].r.station?' · '+esc(pts[i].r.station):'')+'</small>'})+'</div>'+
+      tableHtml(['Date','₹ per litre','Litres'],pr.slice(-12).reverse().map(r=>[fmtDate(r.date),fmtN(r.ppl,2),fmtN(r.l,2)]));
+  }else h+='<p class="sub" style="margin:14px 0 0">No prices logged yet.</p>';
+  h+='</div>';
+  // year summary
+  const years=yearsOf(rows,exps);
+  if(years.indexOf(yearSel)<0)yearSel=years[years.length-1];
+  const ys=yearSummary(rows,exps,yearSel);
+  h+='<div class="card"><div class="vehline"><h2>Year summary</h2>'+
+    (years.length>1?'<div class="seg" role="group" aria-label="Year">'+years.map(y=>'<button type="button" data-act="year" data-y="'+y+'" aria-pressed="'+(y===yearSel)+'">'+y+'</button>').join('')+'</div>':'<span class="chip">'+esc(yearSel)+'</span>')+'</div>'+
+    '<div class="grid2" style="margin-top:8px">'+[
+      ['Total spent',inr(ys.total,0),''],
+      ['Fuel',inr(ys.fuel,0),''],
+      ['Other costs',inr(ys.other,0),''],
+      ['Distance',fmtN(ys.distance,0),'km'],
+      ['Average mileage',ys.avgKmpl!=null?fmtN(ys.avgKmpl,1):'—','km/l'],
+      ['Fuel cost per km',ys.cpk!=null?inr(ys.cpk,2):'—',''],
+      ['Average fuel price',ys.avgPpl!=null?inr(ys.avgPpl,2):'—','/L'],
+      ['Costliest month',ys.topMonth?MON[+ys.topMonth.ym.slice(5,7)-1]:'—',ys.topMonth?inr(ys.topMonth.amt,0):'']
+    ].map(x=>'<div class="stat"><div class="label">'+x[0]+'</div><div class="v">'+x[1]+(x[2]?'<small>'+x[2]+'</small>':'')+'</div></div>').join('')+'</div></div>';
+  // fuel grade
+  const gs=gradeStats(rows);
+  h+='<div class="card"><h2>By fuel grade</h2>';
+  if(gs.length){
+    h+='<div class="sub">Average mileage and price for each grade you have logged.</div><div style="margin-top:6px">'+
+      gs.map(g=>'<div class="rem"><div><b>'+esc(g.grade)+'</b><small>'+g.fills+' fill-up'+(g.fills===1?'':'s')+'</small></div><div class="end"><b class="num">'+(g.avgKmpl!=null?fmtN(g.avgKmpl,1)+' km/l':'—')+'</b><small>'+(g.avgPpl!=null?inr(g.avgPpl,2)+'/L':'')+'</small></div></div>').join('')+'</div>'+
+      (gs.length<2?'<p class="hint" style="margin-top:8px">Log fill-ups with another grade to compare.</p>':'');
+  }else h+='<p class="sub" style="margin:6px 0 0">Choose a fuel grade when you log a fill-up, or edit an old one, to compare price and mileage by grade.</p>';
+  h+='</div>';
+  // category breakdown
+  if(exps.length){
+    const by={};exps.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.amount);
+    const list=Object.keys(by).map(k=>[k,by[k]]).sort((a,b)=>b[1]-a[1]);
+    h+='<div class="card"><h2>Other costs by type</h2>'+list.map(x=>'<div class="rem"><span>'+esc(x[0])+'</span><b class="num">'+inr(x[1],0)+'</b></div>').join('')+'</div>';
+  }
+  return h+'</div>';
+}
+function syncCard(){
+  const ago=t=>{if(!t)return 'not yet';const m=Math.round((nowMs()-t)/60000);return m<1?'just now':m<60?m+' min ago':new Date(t).toLocaleString()};
+  const row=(k,v,bad)=>'<div class="row" style="cursor:default;min-height:0;padding:8px 0"><span class="mid"><small>'+k+'</small><b'+(bad?' style="color:var(--bad)"':'')+'>'+esc(v)+'</b></span></div>';
+  const cloud=D.remote?D.remote.fills+' fill-ups, '+D.remote.expenses+' expenses':'not read yet';
+  return '<div class="card" style="padding:4px 16px">'+
+    row('This device',D.storage==='ok'?'Saving works ('+S.fills.length+' fill-ups, '+S.expenses.length+' expenses)':D.storage==='fail'?'Cannot save here. Export a backup.':'Not checked yet',D.storage==='fail')+
+    row('Cloud backup',D.db==='connected'?(dirty.size?'Waiting to upload':'Connected'):D.db,D.db!=='connected'&&D.db!=='starting')+
+    row('Last confirmed backup',ago(D.okAt))+
+    row('In the cloud',cloud)+
+    (D.err?row('Last error',D.err,true):'')+
+    '<div style="padding:8px 0 12px"><button class="btn" data-act="sync-now" type="button">Sync now</button></div></div>';
+}
+/* ---------- odometer and trips ---------- */
+function readingsAll(){
+  const out=[];
+  vf().forEach(f=>out.push({date:f.date,odo:f.odo,src:'fill'}));
+  S.odos.filter(o=>o.veh===veh().id).forEach(o=>out.push({date:o.date,odo:o.odo,src:'odo',id:o.id,note:o.note,time:o.time}));
+  return out.sort((a,b)=>a.date.localeCompare(b.date)||a.odo-b.odo);
+}
+function lastOdoReading(){const l=S.odos.filter(o=>o.veh===veh().id).map(o=>o.odo);return l.length?Math.max.apply(null,l):null}
+// Distance per calendar year, estimated by spreading each gap between two readings evenly over its days.
+function yearKm(rd){
+  const res={};
+  for(let i=1;i<rd.length;i++){
+    const a=rd[i-1],b=rd[i],km=b.odo-a.odo;
+    if(!(km>0))continue;
+    const d1=dayNum(a.date),d2=dayNum(b.date);
+    if(d2<=d1){const y=b.date.slice(0,4);res[y]=(res[y]||0)+km;continue}
+    const span=d2-d1;
+    for(let d=d1;d<d2;d++){const y=String(new Date(d*864e5).getUTCFullYear());res[y]=(res[y]||0)+km/span}
+  }
+  return res;
+}
+function tripRow(t){
+  const when=t.end&&t.end!==t.start?fmtShort(t.start)+' – '+fmtDate(t.end):fmtDate(t.start);
+  return '<button class="row" type="button" data-act="edit-trip" data-id="'+esc(t.id)+'">'+icoChip('road','f')+
+    '<span class="mid"><b>'+esc(t.name)+'</b><small>'+when+(t.note?' · '+esc(t.note):'')+'</small></span>'+
+    '<span class="end"><b>'+fmtN(t.km,t.km%1?1:0)+' km</b></span></button>';
+}
+function viewJourney(){
+  const v=veh(),rd=readingsAll(),trips=S.trips.filter(t=>t.veh===v.id).sort((a,b)=>b.start.localeCompare(a.start));
+  const odos=S.odos.filter(o=>o.veh===v.id);
+  let h='<div class="stack">';
+  if(rd.length){
+    const first=rd[0],last=rd[rd.length-1],span=last.odo-first.odo,yk=yearKm(rd),years=Object.keys(yk).sort();
+    const mx=Math.max.apply(null,years.map(y=>yk[y]).concat([1]));
+    h+='<div class="card"><div class="label">Odometer</div><div class="vehline" style="margin-top:6px">'+odoHtml(last.odo).replace('class="odo"','class="odo" style="--x:1"')+'<span class="sub">'+fmtDate(last.date)+'</span></div>'+
+      '<div class="hero-sub"><span>Tracked since <b>'+fmtDate(first.date)+'</b></span><span>Distance <b>'+fmtN(span,0)+' km</b></span></div>';
+    if(years.length){
+      h+='<div class="divider" style="margin:14px 0 8px"></div><div class="label" style="margin-bottom:6px">Distance by year (estimated from readings)</div>';
+      years.forEach(y=>{h+='<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>'+y+'</span><b>'+fmtN(yk[y],0)+' km</b></div><div style="height:6px;border-radius:3px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:3px;background:var(--c1);width:'+Math.max(3,Math.round(yk[y]/mx*100))+'%"></div></div></div>'});
+    }
+    h+='</div>';
+  }
+  const tk=sum(trips,t=>t.km);
+  h+='<div class="sec-title">Trips'+(trips.length?' · '+trips.length+' · '+fmtN(tk,1)+' km':'')+'</div><div class="card" style="padding:4px 16px">'+
+    (trips.length?trips.map(tripRow).join(''):'<p class="sub" style="padding:14px 0">No trips yet. Log a road trip with its dates and distance.</p>')+'</div>'+
+    '<button class="btn pri" data-act="add-trip" type="button">Add a trip</button>';
+  h+='<div class="sec-title">Odometer readings'+(odos.length?' · '+odos.length:'')+'</div>';
+  if(odos.length){
+    h+='<div class="card" style="padding:4px 16px">';
+    const asc=rd;
+    odos.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.odo-a.odo).forEach(o=>{
+      const i=asc.findIndex(x=>x.src==='odo'&&x.id===o.id),p=i>0?asc[i-1]:null;
+      const km=p?o.odo-p.odo:null,days=p?dayNum(o.date)-dayNum(p.date):null;
+      const delta=km!=null&&km>=0?'+'+fmtN(km,0)+' km'+(days>0?' in '+days+' day'+(days===1?'':'s'):''):'';
+      h+='<button class="row" type="button" data-act="edit-odo" data-id="'+esc(o.id)+'">'+icoChip('tag','x')+
+        '<span class="mid"><b>'+fmtDate(o.date)+(o.time?' · '+esc(o.time):'')+'</b><small>'+esc([delta,o.note].filter(Boolean).join(' · ')||'Reading')+'</small></span>'+
+        '<span class="end"><b>'+fmtN(o.odo,0)+' km</b></span></button>';
+    });
+    h+='</div>';
+  }else h+='<div class="card"><p class="sub" style="margin:0">Add an odometer reading any time, even without filling up, to keep distance and yearly totals up to date.</p></div>';
+  h+='<button class="btn" data-act="add-odo" type="button">Add an odometer reading</button></div>';
+  return h;
+}
+function openTrip(id){
+  const t=id?S.trips.find(x=>x.id===id):null;
+  if(id&&!t)return;
+  const d=t||{name:'',start:todayIso(),end:'',km:'',note:''};
+  openSheet('<div class="sheet-h"><h2>'+(t?'Edit trip':'New trip')+'</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    fld('Trip name','tr-name',d.name,'placeholder="e.g. Bangalore and Mysore"')+
+    '<div class="two">'+fld('Start date','tr-start',d.start,'type="date"')+fld('End date (optional)','tr-end',d.end,'type="date"')+'</div>'+
+    fld('Distance (km)','tr-km',d.km,'inputmode="decimal" placeholder="0"')+
+    fld('Notes (optional)','tr-note',d.note,'placeholder="Route, who came along"')+
+    '<p class="err" id="f-err" role="alert"></p>'+
+    '<button class="btn pri" data-act="save-trip" data-id="'+(t?esc(t.id):'')+'" type="button">'+(t?'Save changes':'Save')+'</button>'+
+    (t?'<button class="btn danger" data-act="del" data-kind="trip" data-id="'+esc(t.id)+'" type="button">Delete</button>':''));
+}
+function saveTrip(id){
+  const name=val('tr-name'),start=val('tr-start'),end=val('tr-end'),km=num(val('tr-km'));
+  if(!name)return showErr('Name the trip.');
+  if(!start)return showErr('Pick a date.');
+  if(!(km>0))return showErr('Enter the distance.');
+  if(end&&end<start)return showErr('The end date is before the start date.');
+  const body={name,start,end,km:Math.round(km*10)/10,note:val('tr-note'),u:nowMs()};
+  if(id){const t=S.trips.find(x=>x.id===id);if(t)Object.assign(t,body)}
+  else S.trips.push(Object.assign({id:uid(),veh:veh().id},body));
+  touch('fuel_journey');closeSheet();render();toast(id?'Changes saved':'Trip saved');
+}
+function openOdo(id){
+  const o=id?S.odos.find(x=>x.id===id):null;
+  if(id&&!o)return;
+  const rd=readingsAll(),last=rd.length?rd[rd.length-1]:null;
+  const d=o||{date:todayIso(),time:'',odo:'',note:''};
+  openSheet('<div class="sheet-h"><h2>'+(o?'Edit reading':'Odometer reading')+'</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<div class="two">'+fld('Date','o-date',d.date,'type="date"')+fld('Time (optional)','o-time',d.time,'type="time"')+'</div>'+
+    fld('Odometer (km)','o-odo',d.odo,'inputmode="decimal" placeholder="'+(last?fmtN(last.odo,0):'e.g. 44000')+'"')+
+    fld('Note (optional)','o-note',d.note,'placeholder="e.g. after service"')+
+    '<p class="err" id="f-err" role="alert"></p>'+
+    '<button class="btn pri" data-act="save-odo" data-id="'+(o?esc(o.id):'')+'" type="button">'+(o?'Save changes':'Save')+'</button>'+
+    (o?'<button class="btn danger" data-act="del" data-kind="odo" data-id="'+esc(o.id)+'" type="button">Delete</button>':''));
+}
+function saveOdo(id){
+  const date=val('o-date'),odo=num(val('o-odo'));
+  if(!date)return showErr('Pick a date.');
+  if(!(odo>0))return showErr('Enter the reading.');
+  const body={date,time:val('o-time'),odo:Math.round(odo*10)/10,note:val('o-note'),u:nowMs()};
+  if(id){const o=S.odos.find(x=>x.id===id);if(o)Object.assign(o,body)}
+  else S.odos.push(Object.assign({id:uid(),veh:veh().id},body));
+  touch('fuel_journey');closeSheet();render();toast(id?'Changes saved':'Reading saved');
+}
+function viewMore(){
+  let h='<div class="stack"><div class="sec-title">Vehicles</div><div class="card" style="padding:4px 16px">';
+  S.meta.vehicles.forEach(v=>{
+    h+='<div class="row" style="cursor:default"><span class="mid"><b>'+esc(v.name)+'</b><small>'+(v.id===S.meta.active?'Showing now':'')+esc(v.fuel?(v.id===S.meta.active?' · ':'')+v.fuel:'')+'</small></span>'+
+       (v.id!==S.meta.active?'<button class="btn sm" data-act="pick-veh" data-id="'+esc(v.id)+'" type="button">Switch</button>':'')+
+       '<button class="btn sm ghost" data-act="veh-edit" data-id="'+esc(v.id)+'" type="button">Edit</button></div>';
+  });
+  h+='</div><button class="btn" data-act="veh-edit" data-id="new" type="button">Add a vehicle</button>';
+  h+=(window.TB_MORE?window.TB_MORE():'');
+  h+='<div class="sec-title">Appearance</div><div class="card"><div class="seg" role="group" aria-label="Colour scheme">'+[['auto','By car'],['ember','Ember'],['petrol','Petrol'],['classic','Classic']].map(x=>'<button type="button" data-act="pal" data-p="'+x[0]+'" aria-pressed="'+(PAL===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
+  h+='<div class="sec-title">Your data</div><div class="card"><div class="btns-row">'+
+    '<button class="btn" data-act="export-json" type="button">Full backup (JSON)</button>'+
+    '<button class="btn" data-act="export-fills" type="button">Fill-ups (CSV)</button>'+
+    '<button class="btn" data-act="export-exp" type="button">Expenses (CSV)</button></div>'+
+    '<div class="divider" style="margin:14px 0"></div>'+
+    '<button class="btn" data-act="import" type="button">Import from Fuelio or a backup</button>'+
+    '<p class="hint" style="margin-top:10px">'+(syncState==='local'?'Entries are saved on this device. Export a backup now and then, because clearing Safari data erases them.':'Entries are saved on this device and in this page’s private storage tied to your Claude account. A JSON backup is still a good idea.')+'</p></div>';
+  h+='<div class="sec-title">Sync status</div>'+syncCard();
+  h+='<div class="sec-title">Danger zone</div><div class="card"><button class="btn danger" data-act="erase" type="button">Erase all data</button></div></div>';
+  return h;
+}
+
+function render(){
+  const v=veh();applyPal();
+  $('#vehname').textContent=v.name;
+  $('#tabs').innerHTML=[['overview','Overview'],['trends','Trends'],['log','Log'],['trips','Trips'],['more','More']].map(t=>
+    '<button type="button" data-act="tab" data-tab="'+t[0]+'"'+(tab===t[0]?' aria-current="page"':'')+'><span class="ic">'+ICON[t[0]]+'</span>'+t[1]+'</button>').join('');
+  Object.keys(defs).forEach(k=>delete defs[k]);
+  const warn=(D.storage==='fail'&&!dbCol)?'<div class="card" style="border-color:var(--bad);margin-bottom:12px"><b>Entries cannot be saved here.</b><p class="hint" style="margin-top:4px">This view blocks storage. Open Tankbook from your Claude artifacts list, or use More, then Full backup after adding entries.</p></div>':'';
+  $('#view').innerHTML=warn+(tab==='overview'?viewOverview():tab==='trends'?viewTrends():tab==='log'?viewLog():tab==='trips'?viewJourney():viewMore());
+  $('#view').classList.toggle('swap',swapNext);swapNext=false;
+  setSync(syncState);
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html){
+  $('#layer').innerHTML='<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true"><div class="sheet-in">'+html+'</div></div>';
+  document.body.style.overflow='hidden';fitSheet();
+}
+// On phones the keyboard covers fixed bottom sheets. Lift the sheet above it and cap its height to what is visible.
+function fitSheet(){
+  const sh=document.querySelector('.sheet'),vv=window.visualViewport;
+  if(!sh)return;
+  const kb=vv&&vv.scale<=1.01?Math.round(window.innerHeight-vv.height-vv.offsetTop):0;
+  if(kb>80){sh.style.bottom=kb+'px';sh.style.maxHeight=Math.round(vv.height*0.94)+'px'}
+  else{sh.style.bottom='';sh.style.maxHeight=''}
+}
+function closeSheet(){addCat=null;addCredit=false;$('#layer').innerHTML='';document.body.style.overflow=''}
+function fld(label,id,val,attrs){return '<label class="fld"><span>'+label+'</span><input id="'+id+'" value="'+esc(val==null?'':val)+'" '+(attrs||'')+'></label>'}
+function sw(id,label,sub,on){return '<label class="sw"><span>'+label+(sub?'<small>'+sub+'</small>':'')+'</span><input id="'+id+'" type="checkbox"'+(on?' checked':'')+'></label>'}
+function fillForm(f){
+  const rows=computeFills(vf());
+  const last=rows.length?rows[rows.length-1]:null;
+  const d=f||{date:todayIso(),odo:'',l:'',ppl:last&&last.ppl?last.ppl:'',total:'',full:true,missed:false,station:'',grade:last&&last.grade?last.grade:'',note:''};
+  return '<div class="two">'+fld('Date','f-date',d.date,'type="date"')+fld('Odometer (km)','f-odo',d.odo,'inputmode="decimal" placeholder="'+(last?fmtN(last.odo,0):'e.g. 12450')+'"')+'</div>'+
+    '<div class="three">'+fld('Litres','f-l',d.l,'inputmode="decimal" placeholder="0.00"')+fld('₹ per litre','f-ppl',d.ppl,'inputmode="decimal" placeholder="0.00"')+fld('Total ₹','f-total',d.total||(d.l&&d.ppl?r2(d.l*d.ppl):''),'inputmode="decimal" placeholder="0"')+'</div>'+
+    sw('f-full','Full tank','Fill to the brim so mileage can be measured',d.full)+
+    sw('f-missed','Missed a fill-up before this','Turn on if you forgot to log an earlier fill',d.missed)+
+    '<div class="two"><label class="fld"><span>Fuel grade</span><select id="f-grade"><option value="">Not set</option>'+GRADES.map(g=>'<option'+(g===d.grade?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+
+    fld('Station (optional)','f-station',d.station,'placeholder="Where?"')+'</div>'+
+    fld('Note (optional)','f-note',d.note,'')+
+    '<p class="err" id="f-err" role="alert"></p>';
+}
+function expForm(e){
+  const d=e||{date:todayIso(),cat:addCat||'Service',amount:'',odo:'',note:addCat==='Toll / FASTag'?(addCredit?'FASTag recharge':'FASTag · '):'',kind:addCredit?'credit':''};
+  return '<div class="two">'+fld('Date','e-date',d.date,'type="date"')+
+    '<label class="fld"><span>Type</span><select id="e-cat">'+CATS.map(c=>'<option'+(c===d.cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label></div>'+
+    '<div class="two">'+fld('Amount ₹','e-amount',d.amount,'inputmode="decimal" placeholder="0"')+fld('Odometer (optional)','e-odo',d.odo,'inputmode="decimal"')+'</div>'+
+    sw('e-credit','Money in','Recharge or refund. Added to the log but not counted as spending.',d.kind==='credit')+
+    fld('Note (optional)','e-note',d.note,'placeholder="e.g. 20,000 km service"')+
+    '<div id="e-next"'+(d.cat==='Service'?'':' hidden')+'><div class="two">'+fld('Next service at (km)','e-nextkm',veh().svcKm||'','inputmode="numeric"')+fld('Next service by','e-nextdate',veh().svcDate||'','type="date"')+'</div>'+
+    '<p class="hint" style="margin-top:6px">Set these to your next due point so the countdown on Overview resets.</p></div>'+
+    '<p class="err" id="f-err" role="alert"></p>';
+}
+function openAdd(){
+  openSheet('<div class="sheet-h"><h2>New entry</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<div class="seg" role="group" aria-label="Entry type"><button type="button" data-act="addk" data-k="fill" aria-pressed="'+(addKind==='fill')+'">Fill-up</button><button type="button" data-act="addk" data-k="exp" aria-pressed="'+(addKind==='exp')+'">Other expense</button></div>'+
+    (addKind==='fill'?fillForm():expForm())+
+    '<button class="btn pri" data-act="save-'+addKind+'" type="button">Save</button>');
+}
+function openEdit(kind,id){
+  if(kind==='fill'){
+    const f=S.fills.find(x=>x.id===id);if(!f)return;
+    openSheet('<div class="sheet-h"><h2>Edit fill-up</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+fillForm(f)+
+      '<button class="btn pri" data-act="save-fill" data-id="'+esc(id)+'" type="button">Save changes</button>'+
+      '<button class="btn danger" data-act="del" data-kind="fill" data-id="'+esc(id)+'" type="button">Delete</button>');
+  }else{
+    const e=S.expenses.find(x=>x.id===id);if(!e)return;
+    openSheet('<div class="sheet-h"><h2>Edit expense</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+expForm(e)+
+      '<button class="btn pri" data-act="save-exp" data-id="'+esc(id)+'" type="button">Save changes</button>'+
+      '<button class="btn danger" data-act="del" data-kind="exp" data-id="'+esc(id)+'" type="button">Delete</button>');
+  }
+}
+const val=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+const chk=id=>{const e=document.getElementById(id);return !!(e&&e.checked)};
+const ERR_FIELD={'Name the trip.':['tr-name'],'Enter the distance.':['tr-km'],'The end date is before the start date.':['tr-end'],'Enter the reading.':['o-odo'],'Enter the balance.':['b-amt'],'Pick a date.':['f-date','e-date','b-date','tr-start','o-date'],'Enter the odometer reading.':['f-odo'],'Enter the litres filled.':['f-l'],
+  'Enter the price per litre or the total amount.':['f-ppl'],'Enter the amount.':['e-amount'],'Give the vehicle a name.':['v-name']};
+const showErr=m=>{
+  const e=$('#f-err');
+  if(e){e.textContent=m;try{e.scrollIntoView({block:'nearest'})}catch(x){}}
+  const ids=ERR_FIELD[m]||[];
+  for(const id of ids){const f=document.getElementById(id);if(f){f.classList.add('bad');try{f.focus()}catch(x){}break}}
+  toast(m);
+};
+function saveFill(id){
+  const date=val('f-date'),odo=num(val('f-odo')),l=num(val('f-l'));
+  let ppl=num(val('f-ppl')),total=num(val('f-total'));
+  if(!date)return showErr('Pick a date.');
+  if(!(odo>=0))return showErr('Enter the odometer reading.');
+  if(!(l>0))return showErr('Enter the litres filled.');
+  if(!(total>0)&&ppl>0)total=ppl*l;
+  if(!(ppl>0)&&total>0)ppl=total/l;
+  if(!(total>0))return showErr('Enter the price per litre or the total amount.');
+  const body={date,odo,l:r2(l),ppl:r2(ppl),total:r2(total),full:chk('f-full'),missed:chk('f-missed'),station:val('f-station'),grade:val('f-grade'),note:val('f-note'),u:nowMs()};
+  if(id){const f=S.fills.find(x=>x.id===id);if(f)Object.assign(f,body)}
+  else S.fills.push(Object.assign({id:uid(),veh:veh().id},body));
+  touch('fuel_fills');closeSheet();
+  if(!id){tab='log';logFilter='all';window.scrollTo(0,0)}
+  render();toast(id?'Changes saved':'Saved · '+vf().length+' fill-ups in your log');
+}
+function saveExp(id){
+  const date=val('e-date'),amount=num(val('e-amount')),od=num(val('e-odo'));
+  if(!date)return showErr('Pick a date.');
+  if(!(amount>0))return showErr('Enter the amount.');
+  const body={date,cat:val('e-cat')||'Other',amount:r2(amount),odo:od>0?od:null,note:val('e-note'),kind:chk('e-credit')?'credit':'',u:nowMs()};
+  if(body.cat==='Service'){
+    const v=veh(),nk=num(val('e-nextkm')),newKm=nk>0?nk:'',newDate=val('e-nextdate');
+    if(v.svcKm!==newKm||(v.svcDate||'')!==newDate){v.svcKm=newKm;v.svcDate=newDate;S.meta.metaAt=nowMs();touch('fuel_meta')}
+  }
+  if(id){const e=S.expenses.find(x=>x.id===id);if(e)Object.assign(e,body)}
+  else S.expenses.push(Object.assign({id:uid(),veh:veh().id},body));
+  touch('fuel_expenses');closeSheet();
+  if(!id){tab='log';if(!(logFilter==='toll'&&isToll(body)))logFilter='all';window.scrollTo(0,0)}
+  render();toast(id?'Changes saved':(body.kind==='credit'?'Money in saved':'Expense saved'));
+}
+let armed=null;
+function arm(key,btn,label){
+  if(armed===key)return true;
+  armed=key;btn.textContent=label;setTimeout(()=>{if(armed===key)armed=null},4000);return false;
+}
+function openVeh(id){
+  const v=id==='new'?{id:'new',name:'',fuel:'Petrol',tank:'',insDate:'',pucDate:'',svcKm:'',svcDate:''}:S.meta.vehicles.find(x=>x.id===id);
+  if(!v)return;
+  openSheet('<div class="sheet-h"><h2>'+(id==='new'?'New vehicle':'Vehicle')+'</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    fld('Name','v-name',v.name,'placeholder="e.g. Kia Seltos"')+
+    '<div class="two"><label class="fld"><span>Fuel</span><select id="v-fuel">'+['Petrol','Diesel','CNG','LPG'].map(x=>'<option'+(x===v.fuel?' selected':'')+'>'+x+'</option>').join('')+'</select></label>'+
+    fld('Tank size (L)','v-tank',v.tank,'inputmode="decimal"')+'</div>'+
+    '<div class="sec-title" style="margin-top:6px">Reminders</div>'+
+    '<div class="two">'+fld('Insurance renewal','v-ins',v.insDate||'','type="date"')+fld('PUC expiry','v-puc',v.pucDate||'','type="date"')+'</div>'+
+    '<div class="two">'+fld('Next service at (km)','v-svck',v.svcKm||'','inputmode="numeric" placeholder="e.g. 20000"')+fld('Next service by date','v-svcd',v.svcDate||'','type="date"')+'</div>'+
+    '<p class="err" id="f-err" role="alert"></p>'+
+    '<button class="btn pri" data-act="save-veh" data-id="'+esc(id)+'" type="button">Save</button>'+
+    (id!=='new'&&S.meta.vehicles.length>1?'<button class="btn danger" data-act="del-veh" data-id="'+esc(id)+'" type="button">Delete vehicle and its entries</button>':''));
+}
+function saveVeh(id){
+  const name=val('v-name');
+  if(!name)return showErr('Give the vehicle a name.');
+  const body={name,fuel:val('v-fuel'),tank:num(val('v-tank'))>0?num(val('v-tank')):'',insDate:val('v-ins'),pucDate:val('v-puc'),svcKm:num(val('v-svck'))>0?num(val('v-svck')):'',svcDate:val('v-svcd')};
+  if(id==='new'){const nv=Object.assign({id:uid()},body);S.meta.vehicles.push(nv);S.meta.active=nv.id}
+  else Object.assign(S.meta.vehicles.find(v=>v.id===id),body);
+  S.meta.metaAt=nowMs();touch('fuel_meta');closeSheet();render();toast('Vehicle saved');
+}
+function openVehMenu(){
+  openSheet('<div class="sheet-h"><h2>Vehicles</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<div class="card" style="padding:4px 16px">'+S.meta.vehicles.map(v=>'<button class="row" type="button" data-act="pick-veh" data-id="'+esc(v.id)+'"><span class="mid"><b>'+esc(v.name)+'</b><small>'+(v.id===S.meta.active?'Showing now':esc(v.fuel||''))+'</small></span></button>').join('')+'</div>'+
+    '<button class="btn" data-act="veh-edit" data-id="new" type="button">Add a vehicle</button>');
+}
+
+/* ---------- export / import ---------- */
+const csvCell=v=>{const s=String(v==null?'':v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+const csvLine=a=>a.map(csvCell).join(',');
+function vname(id){const v=S.meta.vehicles.find(x=>x.id===id);return v?v.name:''}
+async function offerFile(name,text){
+  try{
+    const dl=window.claude&&window.claude.use?await withTimeout(window.claude.use('downloads'),5000):null;
+    if(!dl)throw new Error('none');
+    await dl.save({filename:name,data:text});
+    toast('Saved '+name);
+  }catch(e){
+    if(e&&e.code==='declined')return;
+    openSheet('<div class="sheet-h"><h2>Copy your data</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+      '<p class="hint">Saving a file is not available here. Copy this text and paste it into Notes or a file named '+esc(name)+'.</p>'+
+      '<label class="fld"><span>'+esc(name)+'</span><textarea id="copybox" readonly></textarea></label>'+
+      '<button class="btn pri" data-act="copy" type="button">Copy all</button>');
+    const tb=$('#copybox');if(tb)tb.value=text;
+  }
+}
+function exportJson(){
+  return JSON.stringify({app:'tankbook',version:1,exportedAt:new Date().toISOString(),active:S.meta.active,vehicles:S.meta.vehicles,fills:S.fills,expenses:S.expenses,odos:S.odos,trips:S.trips},null,1);
+}
+function exportFills(){
+  const out=[csvLine(['date','vehicle','odometer_km','litres','price_per_litre','total','full_tank','missed_fill_before','km_per_litre','grade','station','note'])];
+  S.meta.vehicles.forEach(v=>{
+    computeFills(S.fills.filter(f=>f.veh===v.id)).forEach(f=>out.push(csvLine([f.date,v.name,f.odo,f.l,f.ppl,f.total,f.full?1:0,f.missed?1:0,f.kmpl!=null?r2(f.kmpl):'',f.grade||'',f.station,f.note])));
+  });
+  return out.join('\n');
+}
+function exportExp(){
+  const out=[csvLine(['date','vehicle','type','amount','odometer_km','note','direction'])];
+  S.expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>out.push(csvLine([e.date,vname(e.veh),e.cat,e.amount,e.odo||'',e.note,e.kind==='credit'?'credit':'debit'])));
+  return out.join('\n');
+}
+let pending=null;
+function openImport(){
+  pending=null;
+  openSheet('<div class="sheet-h"><h2>Import</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<p class="hint">In Fuelio, export your vehicle to CSV, open the file, and paste its contents below. You can also paste a Tankbook JSON backup, or choose the file.</p>'+
+    '<label class="fld"><span>Choose a file</span><input id="imp-file" type="file" accept=".csv,.json,.txt,text/csv,application/json,text/plain"></label>'+
+    '<label class="fld"><span>Or paste the contents</span><textarea id="imp-text" placeholder="## Vehicle ..."></textarea></label>'+
+    '<label class="fld"><span>In a Fuelio CSV, the Price column is</span><select id="imp-mode"><option value="auto">Detect automatically</option><option value="total">Total cost of the fill</option><option value="perlitre">Price per litre</option></select></label>'+
+    '<button class="btn pri" data-act="imp-preview" type="button">Preview</button><div id="imp-out"></div>');
+}
+function previewImport(){
+  const text=val('imp-text');
+  const out=$('#imp-out');
+  if(!text){out.innerHTML='<p class="err">Choose a file or paste the contents first.</p>';return}
+  const mode=val('imp-mode')||'auto';
+  try{
+    if(text.trim().charAt(0)==='{'){
+      const j=JSON.parse(text);
+      if(!j||!Array.isArray(j.vehicles)||!Array.isArray(j.fills))throw new Error('This JSON is not a Tankbook backup.');
+      pending={type:'json',j};
+      out.innerHTML='<div class="card" style="margin-top:12px"><b>Backup found</b><p class="sub" style="margin:4px 0 12px">'+j.vehicles.length+' vehicle(s), '+j.fills.length+' fill-ups, '+(j.expenses||[]).length+' expenses. Importing replaces what is in Tankbook now.</p><button class="btn pri" data-act="imp-go" type="button">Replace everything with this backup</button></div>';
+    }else{
+      const r=parseFuelio(text,mode);
+      if(!r.fills.length&&!r.expenses.length)throw new Error('No fill-ups found. Check that this is a Fuelio CSV with a "## Log" section.');
+      pending={type:'fuelio',r};
+      const sample=r.fills.slice(0,3).map(f=>'<tr><td>'+esc(fmtDate(f.date))+'</td><td>'+fmtN(f.l,2)+'</td><td>'+fmtN(f.ppl,2)+'</td><td>'+fmtN(f.total,0)+'</td></tr>').join('');
+      out.innerHTML='<div class="card" style="margin-top:12px"><b>'+r.fills.length+' fill-ups and '+r.expenses.length+' expenses found</b>'+(r.skipped?'<span class="sub"> · '+r.skipped+' rows skipped</span>':'')+
+        '<p class="sub" style="margin:4px 0 8px">They will be added to '+esc(veh().name)+'. Entries already logged with the same date, odometer and litres are skipped. Check the first rows look right:</p>'+
+        '<div class="scroll"><table><thead><tr><th>Date</th><th>Litres</th><th>₹/L</th><th>Total ₹</th></tr></thead><tbody>'+sample+'</tbody></table></div>'+
+        '<p class="hint" style="margin:8px 0 12px">If ₹/L looks wrong, change the Price column setting above and preview again.</p><button class="btn pri" data-act="imp-go" type="button">Import</button></div>';
+    }
+  }catch(e){out.innerHTML='<p class="err">'+esc(e.message||'Could not read that.')+'</p>'}
+}
+function doImport(){
+  if(!pending)return;
+  if(pending.type==='json'){
+    const j=pending.j;
+    {const old=S,t=nowMs();S={meta:{vehicles:j.vehicles,active:j.active||j.vehicles[0].id,updatedAt:0,del:Object.assign({},old.meta.del),metaAt:t+1},fills:(j.fills||[]).map(x=>Object.assign({},x,{u:t+1})),expenses:(j.expenses||[]).map(x=>Object.assign({},x,{u:t+1})),odos:(j.odos||[]).map(x=>Object.assign({},x,{u:t+1})),trips:(j.trips||[]).map(x=>Object.assign({},x,{u:t+1}))};
+      const keep=new Set(S.fills.concat(S.expenses,S.odos,S.trips).map(x=>x.id));old.fills.concat(old.expenses,old.odos,old.trips).forEach(x=>{if(!keep.has(x.id))S.meta.del[x.id]=t});fixActive();}
+    touch('fuel_meta','fuel_fills','fuel_expenses');
+    closeSheet();render();toast('Backup restored');
+  }else{
+    const r=pending.r,vid=veh().id;
+    const key=(d,o,l)=>d+'|'+o+'|'+l;
+    const have=new Set(S.fills.filter(f=>f.veh===vid).map(f=>key(f.date,f.odo,f.l)));
+    let a=0,b=0;
+    r.fills.forEach(f=>{if(!have.has(key(f.date,f.odo,f.l))){S.fills.push(Object.assign({id:uid(),veh:vid,u:nowMs()},f));a++}});
+    const haveE=new Set(S.expenses.filter(e=>e.veh===vid).map(e=>e.date+'|'+e.amount+'|'+e.note));
+    r.expenses.forEach(e=>{if(!haveE.has(e.date+'|'+e.amount+'|'+e.note)){S.expenses.push(Object.assign({id:uid(),veh:vid,u:nowMs()},e));b++}});
+    touch('fuel_fills','fuel_expenses');
+    closeSheet();render();toast('Imported '+a+' fill-ups, '+b+' expenses');
+  }
+  pending=null;
+}
+
+/* ---------- events ---------- */
+let lastSaveTap=0;
+document.addEventListener('click',function(ev){
+  const t=ev.target.closest('[data-act]');
+  if(!t)return;
+  const act=t.dataset.act,id=t.dataset.id;
+  if(act.indexOf('save-')===0){const n=Date.now();if(n-lastSaveTap<500)return;lastSaveTap=n}
+  try{switch(act){
+    case 'pal':PAL=t.dataset.p;try{localStorage.setItem('tankbook.pal2',PAL)}catch(e){}applyPal();render();break;
+    case 'tab':tab=t.dataset.tab;swapNext=true;render();window.scrollTo(0,0);break;
+    case 'add':openAdd();break;
+    case 'addk':addKind=t.dataset.k;openAdd();break;
+    case 'close':closeSheet();break;
+    case 'save-fill':saveFill(id);break;
+    case 'save-exp':saveExp(id);break;
+    case 'edit':openEdit(t.dataset.kind,id);break;
+    case 'del':
+      if(!arm('del'+id,t,'Tap again to delete'))break;
+      if(t.dataset.kind==='fill'){S.fills=S.fills.filter(x=>x.id!==id);tomb(id);touch('fuel_fills','fuel_meta')}
+      else if(t.dataset.kind==='trip'){S.trips=S.trips.filter(x=>x.id!==id);tomb(id);touch('fuel_journey','fuel_meta')}
+      else if(t.dataset.kind==='odo'){S.odos=S.odos.filter(x=>x.id!==id);tomb(id);touch('fuel_journey','fuel_meta')}
+      else{S.expenses=S.expenses.filter(x=>x.id!==id);tomb(id);touch('fuel_expenses','fuel_meta')}
+      armed=null;closeSheet();render();toast('Deleted');break;
+    case 'logf':logFilter=t.dataset.f;logLimit=100;render();break;
+    case 'more-log':logLimit+=100;render();break;
+    case 'add-service':addKind='exp';openAdd();break;
+    case 'add-toll':addKind='exp';addCat='Toll / FASTag';addCredit=false;openAdd();break;
+    case 'add-recharge':addKind='exp';addCat='Toll / FASTag';addCredit=true;openAdd();break;
+    case 'set-bal':openBal();break;
+    case 'add-trip':openTrip();break;
+    case 'edit-trip':openTrip(id);break;
+    case 'save-trip':saveTrip(id||'');break;
+    case 'add-odo':openOdo();break;
+    case 'edit-odo':openOdo(id);break;
+    case 'save-odo':saveOdo(id||'');break;
+    case 'save-bal':saveBal();break;
+    case 'year':yearSel=t.dataset.y;render();break;
+    case 'veh-menu':openVehMenu();break;
+    case 'pick-veh':S.meta.active=id;touch('fuel_meta');closeSheet();render();break;
+    case 'veh-edit':openVeh(id);break;
+    case 'save-veh':saveVeh(id);break;
+    case 'del-veh':
+      if(!arm('dv'+id,t,'Tap again to delete everything for this vehicle'))break;
+      S.meta.vehicles=S.meta.vehicles.filter(v=>v.id!==id);
+      S.fills.filter(f=>f.veh===id).forEach(f=>tomb(f.id));S.expenses.filter(e=>e.veh===id).forEach(e=>tomb(e.id));S.odos.filter(e=>e.veh===id).forEach(e=>tomb(e.id));S.trips.filter(e=>e.veh===id).forEach(e=>tomb(e.id));S.odos=S.odos.filter(e=>e.veh!==id);S.trips=S.trips.filter(e=>e.veh!==id);
+      S.fills=S.fills.filter(f=>f.veh!==id);S.expenses=S.expenses.filter(e=>e.veh!==id);
+      fixActive();S.meta.metaAt=nowMs();armed=null;touch('fuel_meta','fuel_fills','fuel_expenses','fuel_journey');closeSheet();render();toast('Vehicle deleted');break;
+    case 'export-json':offerFile('tankbook-backup-'+todayIso()+'.json',exportJson());break;
+    case 'export-fills':offerFile('tankbook-fillups-'+todayIso()+'.csv',exportFills());break;
+    case 'export-exp':offerFile('tankbook-expenses-'+todayIso()+'.csv',exportExp());break;
+    case 'import':openImport();break;
+    case 'imp-preview':previewImport();break;
+    case 'imp-go':doImport();break;
+    case 'copy':{
+      const tb=$('#copybox');if(!tb)break;
+      tb.select();
+      try{navigator.clipboard.writeText(tb.value).then(()=>toast('Copied'),()=>toast('Press and hold to copy'))}catch(e){toast('Press and hold to copy')}
+      break;}
+    case 'erase':
+      if(!arm('erase',t,'Tap again to erase everything'))break;
+      {const old=S;S=defaultState();S.meta.del=Object.assign({},old.meta.del);old.fills.concat(old.expenses,old.odos,old.trips).forEach(x=>tomb(x.id));S.meta.metaAt=nowMs()+1}
+      touch('fuel_meta','fuel_fills','fuel_expenses','fuel_journey');armed=null;tab='overview';render();toast('All data erased');break;
+    case 'sync':tab='more';render();window.scrollTo(0,0);if(dbCol)queue(dirty.size?flush:pull);else initDb();break;
+    case 'sync-now':if(dbCol)queue(dirty.size?flush:pull);else initDb();toast('Syncing…');break;
+  }}catch(e){toast('Something went wrong: '+((e&&e.message)||e))}
+});
+document.addEventListener('input',function(ev){
+  const id=ev.target.id;
+  if(ev.target.classList&&ev.target.classList.contains('bad'))ev.target.classList.remove('bad');
+  if(id&&id.charAt(0)==='t'&&id.charAt(1)==='-'){tripOut();return}
+  if(id==='f-l'||id==='f-ppl'){
+    const l=num(val('f-l')),p=num(val('f-ppl'));
+    if(l>0&&p>0)document.getElementById('f-total').value=String(r2(l*p));
+  }else if(id==='f-total'){
+    const l=num(val('f-l')),t=num(val('f-total'));
+    if(l>0&&t>0)document.getElementById('f-ppl').value=String(r2(t/l));
+  }
+});
+document.addEventListener('change',function(ev){
+  if(ev.target.id==='t-round'){tripOut();return}
+  if(ev.target.id==='e-cat'){const n=document.getElementById('e-next');if(n)n.hidden=ev.target.value!=='Service';return}
+  if(ev.target.id==='imp-file'){
+    const f=ev.target.files&&ev.target.files[0];if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{const ta=document.getElementById('imp-text');if(ta){ta.value=String(rd.result||'');previewImport()}};
+    rd.readAsText(f);
+  }
+});
+let dragging=false;
+document.addEventListener('pointerdown',function(ev){
+  const el=ev.target.closest&&ev.target.closest('.plot-hit');
+  if(!el)return;
+  dragging=true;
+  const i=plotIndex(el,ev.clientX);if(i!=null)selectPoint(el.dataset.chart,i);
+});
+document.addEventListener('pointermove',function(ev){
+  const el=ev.target.closest&&ev.target.closest('.plot-hit');
+  if(!el)return;
+  if(dragging||ev.pointerType==='mouse'){const i=plotIndex(el,ev.clientX);if(i!=null)selectPoint(el.dataset.chart,i)}
+});
+document.addEventListener('pointerup',()=>{dragging=false});
+document.addEventListener('pointercancel',()=>{dragging=false});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeSheet()});
+
+// Save buttons act on finger release. On iPhone, touching a button while the keyboard is open closes the keyboard,
+// the sheet moves and Safari cancels the tap, so Save did nothing. Holding the touch on the button (preventDefault on
+// touchstart) keeps the keyboard and layout still; the save then runs when the finger lifts.
+let tp=null;
+const SAVE_SEL='button[data-act^="save-"]';
+document.addEventListener('touchstart',function(ev){
+  const b=ev.target.closest&&ev.target.closest(SAVE_SEL),t=ev.touches&&ev.touches[0];
+  if(!b||!t||ev.touches.length>1){tp=null;return}
+  tp={b:b,x:t.clientX,y:t.clientY,moved:false,at:Date.now()};
+  if(ev.cancelable)ev.preventDefault();
+},{passive:false});
+document.addEventListener('touchmove',function(ev){
+  const t=ev.touches&&ev.touches[0];
+  if(tp&&t&&(Math.abs(t.clientX-tp.x)>12||Math.abs(t.clientY-tp.y)>12))tp.moved=true;
+},{passive:true});
+function fireSave(p){
+  if(!p||p.moved||!p.b.isConnected)return;
+  p.b.click();
+}
+document.addEventListener('touchend',function(ev){
+  const p=tp;tp=null;
+  if(!p)return;
+  if(ev.cancelable)ev.preventDefault();
+  fireSave(p);
+},{passive:false});
+// If the system cancels a short, still tap anyway, treat it as a tap rather than losing the entry.
+document.addEventListener('touchcancel',function(){
+  const p=tp;tp=null;
+  if(p&&Date.now()-p.at<800)fireSave(p);
+},{passive:true});
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',fitSheet);
+  window.visualViewport.addEventListener('scroll',fitSheet);
+}
+
+/* ---------- boot ---------- */
+if(!loadLocal()){S=JSON.parse(JSON.stringify(SEED));fixActive();persistLocal()}
+render();
+(function intro(){
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce)return;
+  const root=document.documentElement;root.classList.add('intro');
+  setTimeout(()=>root.classList.remove('intro'),2000);
+  // odometer and gauge number count up from zero
+  const odo=[...document.querySelectorAll('.odo i')],gn=document.querySelector('.g-num');
+  const target=odo.length?+odo.map(e=>e.textContent).join(''):0,gv=gn?parseFloat(gn.textContent.replace(/,/g,'')):0;
+  if(!target&&!gv)return;
+  const t0=performance.now(),dur=1300,ease=x=>1-Math.pow(1-x,3);
+  (function tick(now){
+    const k=Math.min(1,(now-t0)/dur),e=ease(k);
+    if(odo.length){const str=String(Math.round(target*e)).padStart(odo.length,'0');odo.forEach((el,i)=>{el.textContent=str[i]})}
+    if(gn)gn.textContent=fmtN(gv*e,1);
+    if(k<1)requestAnimationFrame(tick);
+  })(t0);
+})();
+initDb();
+})();
+</script>
+
+
+</body></html>
