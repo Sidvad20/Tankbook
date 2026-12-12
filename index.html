@@ -575,10 +575,11 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
     var o=txt.trim()?JSON.parse(txt):{};
     cache={sha:j.sha,docs:o.docs||{}};cacheAt=Date.now();return cache;
   }
-  async function put(name,body){
+  async function putMany(bodies){
     for(var i=0;i<4;i++){
       var f=await load(true);
-      var docs=Object.assign({},f.docs);docs[name]=JSON.parse(JSON.stringify(body));
+      var docs=Object.assign({},f.docs);
+      Object.keys(bodies).forEach(function(n){docs[n]=JSON.parse(JSON.stringify(bodies[n]))});
       var payload={message:'Tankbook sync',content:enc(JSON.stringify({v:1,docs:docs})),sha:f.sha||undefined};
       if(!payload.sha)delete payload.sha;
       var w=await gh('/contents/'+FILE,{method:'PUT',body:JSON.stringify(payload)});
@@ -588,9 +589,17 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
     }
     throw new Error('Another device was writing. Try again.');
   }
+  // Writes made together go out as ONE commit, so the four documents are always saved (and read) as a set.
+  var pend={},waiters=[],timer=null;
+  function runBatch(){
+    timer=null;var b=pend,w=waiters;pend={};waiters=[];
+    var p=chain.then(function(){return putMany(b)});chain=p.catch(function(){});
+    p.then(function(){w.forEach(function(x){x.res()})},function(e){w.forEach(function(x){x.rej(e)})});
+  }
+  function put(name,body){return new Promise(function(res,rej){pend[name]=body;waiters.push({res:res,rej:rej});if(!timer)timer=setTimeout(runBatch,30)})}
   var db={collection:function(){return{doc:function(name){return{
     get:async function(o){var f=await load(!!(o&&o.fresh)),d=f.docs[name];return{exists:!!d,data:function(){return d}}},
-    set:function(body){var p=chain.then(function(){return put(name,body)});chain=p.catch(function(){});return p}
+    set:function(body){return put(name,body)}
   }}}}};
   var dl={save:async function(o){var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
   window.claude={use:async function(n){if(n==='downloads')return dl;if(cfg&&n==='db')return db;if(cfg&&n==='user')return{id:async function(){return 'me'}};return null}};
@@ -977,23 +986,26 @@ async function flush(){
 }
 async function writeDirty(){
   if(!dbCol||!dirty.size)return;
-  while(dirty.size){
-    const name=dirty.values().next().value;dirty.delete(name);
-    const body=JSON.parse(JSON.stringify(docBody[name]()));
-    try{
-      await withTimeout(dbCol.doc(name).set(body),15000);
-      // Read it back: "Backed up" only shows once the cloud copy really holds this write.
-      const want=canon(body);
+  // Always write the four documents together, all carrying the same generation id, so a reader can tell a complete backup from a half-written one.
+  NAMES.forEach(n=>dirty.add(n));
+  const names=[...dirty];dirty.clear();
+  const gen=nowMs()+'-'+uid(),bodies={};
+  names.forEach(n=>{const b=JSON.parse(JSON.stringify(docBody[n]()));b.gen=gen;bodies[n]=b});
+  try{
+    await Promise.all(names.map(n=>withTimeout(dbCol.doc(n).set(bodies[n]),15000)));
+    // Read every document back: "Backed up" only shows once the cloud really holds this exact write.
+    for(const n of names){
+      const want=canon(bodies[n]);
       let ok=false;
       for(let i=0;i<3&&!ok;i++){
         if(i)await new Promise(r=>setTimeout(r,700*i));
-        const snap=await withTimeout(dbCol.doc(name).get({fresh:true}),15000);
+        const snap=await withTimeout(dbCol.doc(n).get({fresh:true}),15000);
         const d=snap.exists?snap.data():null;
         ok=!!d&&canon(JSON.parse(JSON.stringify(d)))===want;
       }
-      if(!ok)throw new Error('the cloud copy of '+name+' does not match yet');
-    }catch(e){dirty.add(name);failed(e);return}
-  }
+      if(!ok)throw new Error('the cloud copy of '+n+' does not match yet');
+    }
+  }catch(e){names.forEach(n=>dirty.add(n));failed(e);return}
   retryN=0;D.err='';D.okAt=nowMs();
   setSync('synced');
   if(tab==='more')render();
@@ -1028,8 +1040,16 @@ function canon(v){
 }
 const ser=a=>canon((a||[]).slice().sort(byId));
 async function mergeCloud(){
-  const snaps=[];
-  for(let i=0;i<NAMES.length;i++)snaps.push(await withTimeout(dbCol.doc(NAMES[i]).get(i===0?{fresh:true}:undefined),12000));
+  let snaps,mixed=false;
+  for(let attempt=0;attempt<3;attempt++){
+    snaps=[];
+    for(let i=0;i<NAMES.length;i++)snaps.push(await withTimeout(dbCol.doc(NAMES[i]).get(i===0?{fresh:true}:undefined),12000));
+    // The four documents are written together with one generation id. If they disagree, another device is mid-write: wait and read again.
+    const gens=new Set(snaps.filter(x=>x.exists).map(x=>String((x.data()||{}).gen)));
+    mixed=gens.size>1;
+    if(!mixed||attempt===2)break;
+    await new Promise(r=>setTimeout(r,1200));
+  }
   const md=snaps[0].exists?snaps[0].data():null,fd=snaps[1].exists?snaps[1].data():null,ed=snaps[2].exists?snaps[2].data():null,jd=snaps[3].exists?snaps[3].data():null;
   D.remote={fills:fd&&fd.items?fd.items.length:0,expenses:ed&&ed.items?ed.items.length:0};
   const del=Object.assign({},(md&&md.del)||{});
@@ -1045,10 +1065,11 @@ async function mergeCloud(){
   if(md&&md.updatedAt&&md.updatedAt>S.meta.updatedAt)S.meta.updatedAt=md.updatedAt;
   fixActive();bumpClock();
   if(changedLocal){persistLocal();render()}
-  return {md,fd,ed,jd};
+  return {md,fd,ed,jd,mixed};
 }
 function markDirty(r){
   const md=r.md,fd=r.fd,ed=r.ed,jd=r.jd;
+  if(r.mixed)dirty.add('fuel_meta');
   if(!md||ser(S.fills)!==ser(fd&&fd.items))dirty.add('fuel_fills');
   if(!md||ser(S.expenses)!==ser(ed&&ed.items))dirty.add('fuel_expenses');
   if(ser(S.odos)!==ser(jd&&jd.odos)||ser(S.trips)!==ser(jd&&jd.trips))dirty.add('fuel_journey');
