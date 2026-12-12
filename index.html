@@ -340,7 +340,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 /* ---- Liquid Glass: translucent, blurred, lit from above. Only on the by-car themes. ---- */
 :root:is([data-pal="seltos"],[data-pal="swift"]){--glass:color-mix(in srgb,var(--surface) 52%,transparent);--glass-hi:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.13);--blur:blur(20px) saturate(175%)}
 :root:is([data-pal="seltos"],[data-pal="swift"]) body{background:
-  radial-gradient(70% 38% at 8% -4%,color-mix(in srgb,var(--acc) 30%,transparent),transparent 72%),
+  radial-gradient(75% 36% at 50% -6%,color-mix(in srgb,var(--acc) 24%,transparent),transparent 74%),
   radial-gradient(55% 32% at 104% 26%,color-mix(in srgb,var(--c2) 17%,transparent),transparent 70%),
   radial-gradient(80% 42% at 40% 112%,color-mix(in srgb,var(--acc) 24%,transparent),transparent 70%),
   var(--bg);background-attachment:fixed}
@@ -351,7 +351,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
   border:1px solid var(--glass-edge);border-radius:24px;
   box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 rgba(255,255,255,.05),inset 0 0 22px rgba(255,255,255,.025),0 14px 34px rgba(0,0,0,.38)}
 :root:is([data-pal="seltos"],[data-pal="swift"]) .top{background:transparent}
-:root:is([data-pal="seltos"],[data-pal="swift"]) .top::after{content:"";position:absolute;inset:0;z-index:-1;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:linear-gradient(var(--bg),transparent);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .top::after{content:"";position:absolute;inset:0 -24px;z-index:-1;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:linear-gradient(var(--bg),transparent);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
 :root:is([data-pal="seltos"],[data-pal="swift"]) .top{isolation:isolate}
 :root:is([data-pal="seltos"],[data-pal="swift"]) .chip,:root:is([data-pal="seltos"],[data-pal="swift"]) .veh-btn,:root:is([data-pal="seltos"],[data-pal="swift"]) .seg,:root:is([data-pal="seltos"],[data-pal="swift"]) .btn:not(.pri):not(.danger){
   background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--glass);
