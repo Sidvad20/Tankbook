@@ -807,7 +807,8 @@ function parseFuelio(text,mode){
   }
   return res;
 }
-const GRADES=['Regular','Premium','E20','Other'];
+const GRADES=['E20','E10','Regular','Premium','Diesel','Other'];
+const gradeList=cur=>{const s=GRADES.slice();S.fills.forEach(f=>{if(f.grade&&s.indexOf(f.grade)<0)s.splice(s.length-1,0,f.grade)});if(cur&&s.indexOf(cur)<0)s.splice(s.length-1,0,cur);return s};
 
 function tripCost(o){
   const km=Number(o.km),kmpl=Number(o.kmpl),ppl=Number(o.ppl);
@@ -896,6 +897,7 @@ if(window.TB_WEB)PAL='auto';
 function applyPal(){const r=document.documentElement;const p=PAL==='auto'?carPal():PAL;if(p==='classic')r.removeAttribute('data-pal');else r.setAttribute('data-pal',p);try{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()}catch(e){}}
 applyPal();
 let swapNext=false,addCat=null,addCredit=false;
+let odoConfirm=null;
 let tab='overview',logFilter='all',logLimit=100,addKind='fill',yearSel=null,logQ='',logMonth='',logStation='';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1947,7 +1949,7 @@ function fillForm(f){
     '<div class="three">'+fld('Litres','f-l',d.l,'inputmode="decimal" placeholder="0.00"')+fld('₹ per litre','f-ppl',d.ppl,'inputmode="decimal" placeholder="0.00"')+fld('Total ₹','f-total',d.total||(d.l&&d.ppl?r2(d.l*d.ppl):''),'inputmode="decimal" placeholder="0"')+'</div>'+
     sw('f-full','Full tank','Fill to the brim so mileage can be measured',d.full)+
     sw('f-missed','Missed a fill-up before this','Turn on if you forgot to log an earlier fill',d.missed)+
-    '<div class="two"><label class="fld"><span>Fuel grade</span><select id="f-grade"><option value="">Not set</option>'+(d.grade&&GRADES.indexOf(d.grade)<0?[d.grade].concat(GRADES):GRADES).map(g=>'<option'+(g===d.grade?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+
+    '<div class="two"><label class="fld"><span>Fuel grade</span><select id="f-grade"><option value="">Not set</option>'+gradeList(d.grade).map(g=>'<option'+(g===d.grade?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+
     fld('Station (optional)','f-station',d.station,'placeholder="Where?"')+'</div>'+
     fld('Note (optional)','f-note',d.note,'')+
     '<p class="err" id="f-err" role="alert"></p>';
@@ -1993,7 +1995,6 @@ const showErr=m=>{
   for(const id of ids){const f=document.getElementById(id);if(f){f.classList.add('bad');try{f.focus()}catch(x){}break}}
   toast(m);
 };
-let odoConfirm=null;
 function saveFill(id){
   const date=val('f-date'),odo=num(val('f-odo')),l=num(val('f-l'));
   let ppl=num(val('f-ppl')),total=num(val('f-total'));
