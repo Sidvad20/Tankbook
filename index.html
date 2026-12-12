@@ -337,6 +337,44 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
   #printroot .rsum td{padding:3px 6px}
 }
 
+/* ---- Liquid Glass: translucent, blurred, lit from above. Only on the by-car themes. ---- */
+:root:is([data-pal="seltos"],[data-pal="swift"]){--glass:color-mix(in srgb,var(--surface) 52%,transparent);--glass-hi:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.13);--blur:blur(20px) saturate(175%)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) body{background:
+  radial-gradient(70% 38% at 8% -4%,color-mix(in srgb,var(--acc) 30%,transparent),transparent 72%),
+  radial-gradient(55% 32% at 104% 26%,color-mix(in srgb,var(--c2) 17%,transparent),transparent 70%),
+  radial-gradient(80% 42% at 40% 112%,color-mix(in srgb,var(--acc) 24%,transparent),transparent 70%),
+  var(--bg);background-attachment:fixed}
+:root:is([data-pal="seltos"],[data-pal="swift"]){background:var(--bg)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .card,:root:is([data-pal="seltos"],[data-pal="swift"]) .hero-card{
+  background:radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,.13),transparent 52%),linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02) 45%,rgba(255,255,255,.045)),var(--glass);
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border:1px solid var(--glass-edge);border-radius:24px;
+  box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 rgba(255,255,255,.05),inset 0 0 22px rgba(255,255,255,.025),0 14px 34px rgba(0,0,0,.38)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .top{background:transparent}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .top::after{content:"";position:absolute;inset:0;z-index:-1;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:linear-gradient(var(--bg),transparent);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .top{isolation:isolate}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .chip,:root:is([data-pal="seltos"],[data-pal="swift"]) .veh-btn,:root:is([data-pal="seltos"],[data-pal="swift"]) .seg,:root:is([data-pal="seltos"],[data-pal="swift"]) .btn:not(.pri):not(.danger){
+  background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--glass);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 14px rgba(0,0,0,.25)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .btn{border-radius:16px}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .btn.pri{background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 52%),var(--acc);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px color-mix(in srgb,var(--acc) 40%,transparent)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .tabs{
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 50%,rgba(255,255,255,.09)),color-mix(in srgb,var(--surface) 44%,transparent);
+  -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
+  border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.06),0 18px 40px rgba(0,0,0,.5)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .tabs button[aria-current="page"] .ic{background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.06)),color-mix(in srgb,var(--acc) 26%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 18px color-mix(in srgb,var(--acc) 35%,transparent)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .fab{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 55%),color-mix(in srgb,var(--acc) 82%,transparent);-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 30px color-mix(in srgb,var(--acc) 45%,transparent)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .sheet{background:radial-gradient(120% 60% at 0% 0%,rgba(255,255,255,.14),transparent 55%),color-mix(in srgb,var(--surface) 62%,transparent);-webkit-backdrop-filter:blur(34px) saturate(180%);backdrop-filter:blur(34px) saturate(180%);border-top:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 -20px 50px rgba(0,0,0,.5)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .scrim{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .fld input,:root:is([data-pal="seltos"],[data-pal="swift"]) .fld select,:root:is([data-pal="seltos"],[data-pal="swift"]) .fld textarea{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 2px 6px rgba(0,0,0,.35);border-radius:14px}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .cald.has{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),var(--glass);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .row{border-top-color:rgba(255,255,255,.07)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .stat{border-color:rgba(255,255,255,.07)}
+:root:is([data-pal="seltos"],[data-pal="swift"]) .grid2 .stat:nth-child(even){border-left-color:rgba(255,255,255,.07)}
+@media (prefers-reduced-transparency:reduce){:root:is([data-pal="seltos"],[data-pal="swift"]) .card,:root:is([data-pal="seltos"],[data-pal="swift"]) .tabs,:root:is([data-pal="seltos"],[data-pal="swift"]) .sheet,:root:is([data-pal="seltos"],[data-pal="swift"]) .chip,:root:is([data-pal="seltos"],[data-pal="swift"]) .veh-btn,:root:is([data-pal="seltos"],[data-pal="swift"]) .btn,:root:is([data-pal="seltos"],[data-pal="swift"]) .fab{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root:is([data-pal="seltos"],[data-pal="swift"]) .card,:root:is([data-pal="seltos"],[data-pal="swift"]) .tabs,:root:is([data-pal="seltos"],[data-pal="swift"]) .sheet{background:var(--surface)}}
+
 /* ---- opening animation (first load only; tab switches get a soft fade) ---- */
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
