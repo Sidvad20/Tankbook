@@ -935,7 +935,16 @@ function setSync(st){
   el.textContent=t;el.className='chip'+(st==='error'||st==='nostore'?' err':'');
   {const hc=document.getElementById('health');if(hc&&typeof healthCard==='function')hc.outerHTML=healthCard()}
 }
-const nowMs=()=>Date.now();
+let clockFloor=0;
+// Timestamps never go backwards past anything this device has already seen, so a phone with a slow clock still stamps its edits and deletes after the changes it has synced.
+const nowMs=()=>{const t=Math.max(Date.now(),clockFloor+1);clockFloor=t;return t};
+function bumpClock(){
+  let m=0;const f=x=>{const u=x&&x.u;if(u>m)m=u};
+  S.fills.forEach(f);S.expenses.forEach(f);S.odos.forEach(f);S.trips.forEach(f);S.meta.vehicles.forEach(f);
+  Object.keys(S.meta.del||{}).forEach(k=>{if(S.meta.del[k]>m)m=S.meta.del[k]});
+  [S.meta.metaAt,S.meta.updatedAt].forEach(v=>{if(v>m)m=v});
+  if(m<=Date.now()+3*864e5&&m>clockFloor)clockFloor=m;
+}
 function touch(){
   for(const d of arguments)dirty.add(d);
   S.meta.updatedAt=nowMs();
@@ -962,6 +971,12 @@ function failed(e){
 async function flush(){
   if(!dbCol||!dirty.size)return;
   setSync('syncing');
+  // Merge whatever other devices wrote first, so an older snapshot never overwrites newer cloud data.
+  try{const r=await mergeCloud();markDirty(r)}catch(e){failed(e);return}
+  await writeDirty();
+}
+async function writeDirty(){
+  if(!dbCol||!dirty.size)return;
   while(dirty.size){
     const name=dirty.values().next().value;dirty.delete(name);
     const body=JSON.parse(JSON.stringify(docBody[name]()));
@@ -1012,12 +1027,9 @@ function canon(v){
   return JSON.stringify(v===undefined?null:v);
 }
 const ser=a=>canon((a||[]).slice().sort(byId));
-async function pull(){
-  if(!dbCol)return;
-  lastPull=nowMs();
-  let snaps;
-  try{snaps=await Promise.all(NAMES.map(n=>withTimeout(dbCol.doc(n).get(),12000)))}
-  catch(e){D.err=errText(e);setSync(dirty.size?'error':'local');return}
+async function mergeCloud(){
+  const snaps=[];
+  for(let i=0;i<NAMES.length;i++)snaps.push(await withTimeout(dbCol.doc(NAMES[i]).get(i===0?{fresh:true}:undefined),12000));
   const md=snaps[0].exists?snaps[0].data():null,fd=snaps[1].exists?snaps[1].data():null,ed=snaps[2].exists?snaps[2].data():null,jd=snaps[3].exists?snaps[3].data():null;
   D.remote={fills:fd&&fd.items?fd.items.length:0,expenses:ed&&ed.items?ed.items.length:0};
   const del=Object.assign({},(md&&md.del)||{});
@@ -1031,14 +1043,27 @@ async function pull(){
   const changedLocal=ser(fills)!==ser(S.fills)||ser(exps)!==ser(S.expenses)||ser(odos)!==ser(S.odos)||ser(trips)!==ser(S.trips)||canon(vehicles)!==canon(S.meta.vehicles)||canon(del)!==canon(S.meta.del);
   S.fills=fills;S.expenses=exps;S.odos=odos;S.trips=trips;S.meta.vehicles=vehicles;S.meta.del=del;S.meta.metaAt=metaAt;
   if(md&&md.updatedAt&&md.updatedAt>S.meta.updatedAt)S.meta.updatedAt=md.updatedAt;
-  fixActive();
+  fixActive();bumpClock();
   if(changedLocal){persistLocal();render()}
-  // push whatever the cloud copy is missing
-  if(!md||ser(fills)!==ser(fd&&fd.items))dirty.add('fuel_fills');
-  if(!md||ser(exps)!==ser(ed&&ed.items))dirty.add('fuel_expenses');
-  if(ser(odos)!==ser(jd&&jd.odos)||ser(trips)!==ser(jd&&jd.trips))dirty.add('fuel_journey');
-  if(!md||canon(vehicles)!==canon(md.vehicles)||canon(del)!==canon(md.del||{})||metaAt!==(md.metaAt||0))dirty.add('fuel_meta');
-  if(dirty.size){if(!md||dirty.has('fuel_fills')||dirty.has('fuel_expenses')||dirty.has('fuel_journey')){S.meta.updatedAt=Math.max(S.meta.updatedAt,nowMs())}persistLocal();await flush()}
+  return {md,fd,ed,jd};
+}
+function markDirty(r){
+  const md=r.md,fd=r.fd,ed=r.ed,jd=r.jd;
+  if(!md||ser(S.fills)!==ser(fd&&fd.items))dirty.add('fuel_fills');
+  if(!md||ser(S.expenses)!==ser(ed&&ed.items))dirty.add('fuel_expenses');
+  if(ser(S.odos)!==ser(jd&&jd.odos)||ser(S.trips)!==ser(jd&&jd.trips))dirty.add('fuel_journey');
+  if(!md||canon(S.meta.vehicles)!==canon(md.vehicles)||canon(S.meta.del)!==canon(md.del||{})||S.meta.metaAt!==(md.metaAt||0))dirty.add('fuel_meta');
+  if(dirty.size&&(!md||dirty.has('fuel_fills')||dirty.has('fuel_expenses')||dirty.has('fuel_journey')))S.meta.updatedAt=Math.max(S.meta.updatedAt,nowMs());
+  if(dirty.size)persistLocal();
+}
+async function pull(){
+  if(!dbCol)return;
+  lastPull=nowMs();
+  let r;
+  try{r=await mergeCloud()}
+  catch(e){D.err=errText(e);setSync(dirty.size?'error':'local');return}
+  markDirty(r);
+  if(dirty.size)await writeDirty();
   else{D.err='';D.okAt=nowMs();setSync('synced');if(tab==='more')render()}
 }
 async function initDb(){
@@ -2084,8 +2109,10 @@ function restoreFrom(j){
     fills:(j.fills||[]).map(x=>Object.assign({},x,{u:t+1})),expenses:(j.expenses||[]).map(x=>Object.assign({},x,{u:t+1})),odos:(j.odos||[]).map(x=>Object.assign({},x,{u:t+1})),trips:(j.trips||[]).map(x=>Object.assign({},x,{u:t+1}))};
   const keep=new Set(S.fills.concat(S.expenses,S.odos,S.trips,S.meta.vehicles).map(x=>x.id));
   old.fills.concat(old.expenses,old.odos,old.trips,old.meta.vehicles).forEach(x=>{if(!keep.has(x.id))S.meta.del[x.id]=t});
-  fixActive();
+  fixActive();bumpClock();
+  if(!persistLocal()){S=old;fixActive();persistLocal();return false}
   touch('fuel_meta','fuel_fills','fuel_expenses','fuel_journey');
+  return true;
 }
 function snapshotNow(){return {app:'tankbook',savedAt:Date.now(),active:S.meta.active,vehicles:S.meta.vehicles,fills:S.fills,expenses:S.expenses,odos:S.odos,trips:S.trips}}
 function previewImport(){
@@ -2119,14 +2146,14 @@ function doImport(){
     {let saved=false;
       try{const s=JSON.stringify(snapshotNow());localStorage.setItem('tankbook.prev',s);saved=localStorage.getItem('tankbook.prev')===s}catch(e){}
       if(!saved){try{localStorage.removeItem('tankbook.prev')}catch(e){}toast('Could not keep a copy of your current data, so nothing was restored. Download a backup first.');return}}
-    restoreFrom(j);
+    if(!restoreFrom(j)){closeSheet();render();toast('Could not save the restored data on this device, so your previous data was kept.');return}
     closeSheet();render();toast('Backup restored. You can undo this in More.');
   }else{
     const r=pending.r,vid=veh().id;
     const key=(d,o,l)=>d+'|'+o+'|'+l;
     const have=new Set(S.fills.filter(f=>f.veh===vid).map(f=>key(f.date,f.odo,f.l)));
     let a=0,b=0;
-    r.fills.forEach(f=>{if(!have.has(key(f.date,f.odo,f.l))){S.fills.push(Object.assign({id:uid(),veh:vid,u:nowMs()},f));a++}});
+    r.fills.forEach(f=>{const k=key(f.date,f.odo,f.l);if(!have.has(k)){have.add(k);S.fills.push(Object.assign({id:uid(),veh:vid,u:nowMs()},f));a++}});
     const haveE=new Set(S.expenses.filter(e=>e.veh===vid).map(e=>e.date+'|'+e.amount+'|'+e.note));
     r.expenses.forEach(e=>{if(!haveE.has(e.date+'|'+e.amount+'|'+e.note)){S.expenses.push(Object.assign({id:uid(),veh:vid,u:nowMs()},e));b++}});
     touch('fuel_fills','fuel_expenses');
@@ -2202,7 +2229,8 @@ document.addEventListener('click',function(ev){
       let pv=null;try{pv=JSON.parse(localStorage.getItem('tankbook.prev')||'null')}catch(e){}
       const bad=pv?checkBackup(pv):'No saved copy found.';
       if(bad){toast(bad);armed=null;break}
-      restoreFrom(pv);try{localStorage.removeItem('tankbook.prev')}catch(e){}
+      if(!restoreFrom(pv)){armed=null;render();toast('Could not save the previous data on this device. Nothing changed.');break}
+      try{localStorage.removeItem('tankbook.prev')}catch(e){}
       armed=null;render();toast('Previous data restored');break}
     case 'imp-preview':previewImport();break;
     case 'imp-go':doImport();break;
@@ -2359,6 +2387,7 @@ window.addEventListener('resize',setTopH);
 
 /* ---------- boot ---------- */
 if(!loadLocal()){S=JSON.parse(JSON.stringify(SEED));fixActive();persistLocal()}
+bumpClock();
 render();
 (function intro(){
   const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
