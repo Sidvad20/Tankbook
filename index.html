@@ -304,6 +304,16 @@ html,body{overflow-x:hidden}
 :root[data-pal="seltos"]{--bg:#060a08;--surface:#0e1512;--ink:#edf5f0;--ink2:#8aa095;--line:#1b2a22;--axis:#2f4439;--acc:#3ddc97;--acc-ink:#03150d;--acc-wash:#0d2418;--c1:#3ddc97;--c2:#5ec8e0;--odo-bg:#030504;--cl1:#12301f;--cl2:#050b08;--g1:#1fb877;--g2:#9af5cb;--scrim:rgba(0,0,0,.62);--good:#53c556;--soon:#fbb315;--bad:#f2797a;--good-bg:#14261a;--soon-bg:#2b2410;--bad-bg:#2e1718;--odo-ink:#e9eef5;color-scheme:dark}
 :root[data-pal="swift"]{--bg:#05080f;--surface:#0d1420;--ink:#ecf2fb;--ink2:#8a9bb3;--line:#1a2740;--axis:#30425f;--acc:#5aa2ff;--acc-ink:#031226;--acc-wash:#0d1f3a;--c1:#5aa2ff;--c2:#f2a64c;--odo-bg:#02040a;--cl1:#11284a;--cl2:#050a14;--g1:#2f7fe8;--g2:#9ccdff;--scrim:rgba(0,0,0,.62);--good:#53c556;--soon:#fbb315;--bad:#f2797a;--good-bg:#14261a;--soon-bg:#2b2410;--bad-bg:#2e1718;--odo-ink:#e9eef5;color-scheme:dark}
 
+/* ---- reachability: floating tab bar and a one-tap car switch at thumb height ---- */
+.tabs{left:50%;right:auto;width:calc(100% - 24px);max-width:560px;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);border:1px solid var(--line);border-radius:28px;padding:4px 6px;background:color-mix(in srgb,var(--surface) 84%,transparent);-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.tabs-in{max-width:none}
+.tabs button{min-height:56px}
+.fab{bottom:calc(env(safe-area-inset-bottom,0px) + 86px)}
+.vpill{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:21;height:52px;padding:0 16px 0 12px;border-radius:16px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:var(--ink);background:color-mix(in srgb,var(--surface) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.vpill svg{width:20px;height:20px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vpill[hidden]{display:none}
+main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
+
 /* ---- opening animation (first load only; tab switches get a soft fade) ---- */
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -336,6 +346,7 @@ html,body{overflow-x:hidden}
   </header>
   <main id="view" aria-live="polite"></main>
 </div>
+<button class="vpill" id="vpill" type="button" data-act="veh-next" aria-label="Switch vehicle" hidden><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span id="vpname"></span></button>
 <button class="fab" type="button" data-act="add" aria-label="Add entry">
   <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
 <nav class="tabs" aria-label="Sections"><div class="tabs-in" id="tabs"></div></nav>
@@ -833,6 +844,7 @@ document.addEventListener('visibilitychange',wake);
 window.addEventListener('pagehide',()=>{if(dbCol&&dirty.size)queue(flush)});
 window.addEventListener('online',wake);
 window.addEventListener('focus',wake);
+setInterval(function(){if(document.visibilityState!=='visible'||!dbCol)return;if(dirty.size)queue(flush);else if(nowMs()-lastPull>45000)queue(pull)},30000);
 
 /* ---------- small helpers ---------- */
 let toastT=null;
@@ -1271,7 +1283,7 @@ function syncCard(){
     row('Last confirmed backup',ago(D.okAt))+
     row('In the cloud',cloud)+
     (D.err?row('Last error',D.err,true):'')+
-    '<div style="padding:8px 0 12px"><button class="btn" data-act="sync-now" type="button">Sync now</button></div></div>';
+    '<div style="padding:8px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn pri" data-act="sync-now" type="button">Back up now</button><button class="btn" data-act="export-json" type="button">Download backup</button></div></div>';
 }
 /* ---------- odometer and trips ---------- */
 function readingsAll(){
@@ -1406,6 +1418,7 @@ function viewMore(){
 
 function render(){
   const v=veh();applyPal();
+  {const vp=$('#vpill');if(vp){const n=S.meta.vehicles.length;vp.hidden=n<2;const w=String(v.name||'').trim().split(/\s+/);$('#vpname').textContent=w[w.length-1]||v.name}}
   $('#vehname').textContent=v.name;
   $('#tabs').innerHTML=[['overview','Overview'],['trends','Trends'],['log','Log'],['trips','Trips'],['more','More']].map(t=>
     '<button type="button" data-act="tab" data-tab="'+t[0]+'"'+(tab===t[0]?' aria-current="page"':'')+'><span class="ic">'+ICON[t[0]]+'</span>'+t[1]+'</button>').join('');
@@ -1677,6 +1690,7 @@ document.addEventListener('click',function(ev){
     case 'save-bal':saveBal();break;
     case 'year':yearSel=t.dataset.y;render();break;
     case 'veh-menu':openVehMenu();break;
+    case 'veh-next':{const vs_=S.meta.vehicles,i=vs_.findIndex(x=>x.id===S.meta.active),nx=vs_[(i+1)%vs_.length];if(nx&&nx.id!==S.meta.active){S.meta.active=nx.id;touch('fuel_meta');render();window.scrollTo(0,0);toast(nx.name)}break}
     case 'pick-veh':S.meta.active=id;touch('fuel_meta');closeSheet();render();break;
     case 'veh-edit':openVeh(id);break;
     case 'save-veh':saveVeh(id);break;
@@ -1701,7 +1715,7 @@ document.addEventListener('click',function(ev){
       if(!arm('erase',t,'Tap again to erase everything'))break;
       {const old=S;S=defaultState();S.meta.del=Object.assign({},old.meta.del);old.fills.concat(old.expenses,old.odos,old.trips).forEach(x=>tomb(x.id));S.meta.metaAt=nowMs()+1}
       touch('fuel_meta','fuel_fills','fuel_expenses','fuel_journey');armed=null;tab='overview';render();toast('All data erased');break;
-    case 'sync':tab='more';render();window.scrollTo(0,0);if(dbCol)queue(dirty.size?flush:pull);else initDb();break;
+    case 'sync':if(dbCol&&!D.err){toast('Syncing…');queue(dirty.size?flush:pull).then(()=>toast(D.err?'Backup problem: '+D.err:'Backed up'))}else{tab='more';render();window.scrollTo(0,0);if(dbCol)queue(dirty.size?flush:pull);else initDb()}break;
     case 'sync-now':if(dbCol)queue(dirty.size?flush:pull);else initDb();toast('Syncing…');break;
   }}catch(e){toast('Something went wrong: '+((e&&e.message)||e))}
 });
