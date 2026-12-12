@@ -2427,6 +2427,8 @@ window.addEventListener('resize',setTopH);
 /* ---------- boot ---------- */
 if(!loadLocal()){S=JSON.parse(JSON.stringify(SEED));fixActive();persistLocal()}
 bumpClock();
+// The first vehicle (the Seltos) is the main car: the app always opens on it. Switching to another car lasts until the app is closed.
+S.meta.active=S.meta.vehicles[0].id;
 render();
 (function intro(){
   const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
