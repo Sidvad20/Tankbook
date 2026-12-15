@@ -332,6 +332,25 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .bk .brow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.bk .bk-sep{height:1px;background:var(--line);margin:14px 0}
 .lnk{background:none;border:0;padding:0;margin:0;color:var(--acc);font:inherit;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .bk-manage[open] summary span::after{content:''}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.bk-manage summary{min-height:44px;padding:0;box-sizing:border-box}
+@media (prefers-reduced-motion:no-preference){
+.bk .hd{transition:background .4s,box-shadow .4s}
+.bk .hd.spin{background:transparent!important;border:2px solid var(--line);border-top-color:var(--acc);box-sizing:border-box;animation:bkspin .8s linear infinite}
+.bk .hd.spin::after{display:none}
+.bk .hd.flash{animation:bkpop .65s cubic-bezier(.3,1.6,.5,1)}
+.bk .btn.busy{position:relative;overflow:hidden}
+.bk .btn.busy::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.32) 50%,transparent 70%);transform:translateX(-100%);animation:bkshim 1.1s ease-in-out infinite;pointer-events:none}
+.bk .ht small.fresh{animation:bkin .45s cubic-bezier(.2,.8,.2,1) both}
+.bk-manage[open]>div{animation:bkin .3s cubic-bezier(.2,.8,.2,1) both}
+.bk .brow.choose{animation:bkin .25s cubic-bezier(.2,.8,.2,1) both}
+.chip.pop{animation:chpop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bkspin{to{transform:rotate(360deg)}}
+@keyframes bkshim{to{transform:translateX(100%)}}
+@keyframes bkpop{0%{transform:scale(.4)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
+@keyframes bkin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes chpop{0%{transform:scale(.88);opacity:.5}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+}
 .bk-manage{margin-top:10px}.bk-manage>div{padding-top:8px}.bk-manage .card{margin-top:10px}
 /* polish: more-stats, donut, log tools, swipe, trips, health, report */
 .more-stats{border-top:1px solid var(--line);margin-top:2px}
@@ -619,11 +638,11 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
   }};
   window.TB_GH_ROW=function(info){
     info=info||{st:'warn',msg:'',sub:''};
-    return '<div class="health'+(cfg?' '+info.st:'')+'" id="ghrow"><span class="hd"'+(cfg?'':' style="background:var(--ink2)"')+'></span><div class="ht"><b>Second copy · GitHub</b><small>'+(cfg?xe(info.msg):'Not set up. Add one under Manage.')+'</small></div></div>';
+    return '<div class="health'+(cfg?' '+info.st:'')+'" id="ghrow"><span class="hd" aria-hidden="true"'+(cfg?'':' style="background:var(--ink2)"')+'></span><div class="ht"><b>Second copy · GitHub</b><small>'+(cfg?xe(info.msg):'Not set up. Add one under Manage.')+'</small>'+(cfg&&info.st!=='ok'&&info.sub?'<small>'+xe(info.sub)+'</small>':'')+'</div></div>';
   };
   window.TB_MORE=function(status,info){
     var h='<div class="sec-title">Backup</div><div class="card bk">'+(window.TB_GD?window.TB_GD.card():'')+'<div class="bk-sep"></div>'+window.TB_GH_ROW(info)+'</div>';
-    h+='<details class="more-stats bk-manage"><summary><span>Manage</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div>';
+    h+='<details class="more-stats bk-manage"><summary><span>Manage</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div>'+(window.TB_GD?window.TB_GD.manage():'');
     if(cfg)h+=status+'<p class="hint" style="margin:12px 0 10px">GitHub copy: <b>'+xe(cfg.repo)+'</b>. Kept in your private repo and shared between your phones.</p><button class="btn danger" data-act="gh-off" type="button">Disconnect GitHub</button>';
     else h+='<p class="hint" style="margin:0 0 10px">Optional second copy. Paste a private repo name and a fine-grained token (Contents: read and write on that repo only).</p><label class="fld"><span>Repository</span><input id="gh-repo" placeholder="your-name/tankbook-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label><label class="fld"><span>Token</span><input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label><p class="hint" id="gh-msg" style="margin:6px 0"></p><button class="btn pri" data-act="gh-on" type="button">Connect</button>';
     return h+'</div></details>';
@@ -963,7 +982,7 @@ function setSync(st){
   let t={local:'On device',syncing:'Saving…',synced:'Backed up',error:'Not backed up',nostore:'Not saved'}[st];
   const gd=window.TB_GD&&window.TB_GD.status?window.TB_GD.status():null;
   if(gd&&gd.state!=='off'&&st!=='nostore'){t=gd.state==='ok'?'Backed up':gd.state==='busy'?'Saving…':st==='synced'?'Synced':'Tap to back up'}
-  el.textContent=t;el.className='chip'+(st==='nostore'||(st==='error'&&!(gd&&gd.state==='ok'))?' err':'');
+  const chg=el.textContent!==t&&el.textContent!=='';el.textContent=t;el.className='chip'+(st==='nostore'||(st==='error'&&!(gd&&gd.state==='ok'))?' err':'')+(chg?' pop':'');
   {const hc=document.getElementById('health');if(hc&&typeof healthCard==='function')hc.outerHTML=healthCard()}
   {const gr=document.getElementById('ghrow');if(gr&&window.TB_GH_ROW)gr.outerHTML=window.TB_GH_ROW(healthInfo())}
 }
@@ -1915,14 +1934,13 @@ function saveOdo(id){
   touch('fuel_journey');closeSheet();render();toast(id?'Changes saved':'Reading saved');
 }
 function viewMore(){
-  let h='<div class="stack">'+(window.TB_WEB&&D.storage!=='fail'?'':healthCard())+'<div class="sec-title">Vehicles</div><div class="card" style="padding:4px 16px">';
+  let h='<div class="stack">'+(window.TB_WEB&&D.storage!=='fail'?'':healthCard())+(window.TB_MORE?window.TB_MORE(syncCard(),healthInfo()):'')+'<div class="sec-title">Vehicles</div><div class="card" style="padding:4px 16px">';
   S.meta.vehicles.forEach(v=>{
     h+='<div class="row" style="cursor:default"><span class="mid"><b>'+esc(v.name)+'</b><small>'+(v.id===S.meta.active?'Showing now':'')+esc(v.fuel?(v.id===S.meta.active?' · ':'')+v.fuel:'')+'</small></span>'+
        (v.id!==S.meta.active?'<button class="btn sm" data-act="pick-veh" data-id="'+esc(v.id)+'" type="button">Switch</button>':'')+
        '<button class="btn sm ghost" data-act="veh-edit" data-id="'+esc(v.id)+'" type="button">Edit</button></div>';
   });
   h+='</div><button class="btn" data-act="veh-edit" data-id="new" type="button">Add a vehicle</button>';
-  h+=(window.TB_MORE?window.TB_MORE(syncCard(),healthInfo()):'');
   if(!window.TB_WEB)h+='<div class="sec-title">Appearance</div><div class="card"><div class="seg" role="group" aria-label="Colour scheme">'+[['auto','By car'],['ember','Ember'],['petrol','Petrol'],['classic','Classic']].map(x=>'<button type="button" data-act="pal" data-p="'+x[0]+'" aria-pressed="'+(PAL===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   if(window.TB_WEB)h+='<div class="sec-title">Reports</div><div class="card"><button class="btn pri" data-act="print-year" type="button" style="width:100%">Yearly report card · '+esc(curYear())+' (PDF)</button><p class="hint" style="margin-top:10px">Opens the print sheet. Choose Save as PDF or share it from there.</p></div>';
   let prevAt=0;try{const pv=JSON.parse(localStorage.getItem('tankbook.prev')||'null');if(pv&&pv.savedAt)prevAt=pv.savedAt}catch(e){}

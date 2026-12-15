@@ -3,7 +3,7 @@
   var CID='283744290913-npehet1rs64kjr8o82q0ektgvb58tk0s.apps.googleusercontent.com';
   var SCOPE='https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.email';
   var KEY='tankbook.g',FILE='tankbook-backup.json',DAY=864e5;
-  var st=read(),tok=null,tokExp=0,tokOk=false,busy='',msg='',msgBad=false,timer=null,again=false,choose=false;
+  var st=read(),tok=null,tokExp=0,tokOk=false,busy='',msg='',msgBad=false,timer=null,again=false,choose=false,prevOk=false,flashAt=0,lastLive='';
   function read(){try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}catch(e){return {}}}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -87,16 +87,17 @@
   function inner(){
     var h='';
     if(!st.email){
-      h+='<div class="ht"><b>Google Drive</b><small>Your main copy. Tankbook only sees its own hidden folder, never your other files.</small></div><button class="btn pri" data-gd="connect" type="button" style="width:100%;margin-top:12px"'+(busy?' disabled':'')+'>'+(busy==='connect'?'Signing in…':'Sign in with Google')+'</button>';
+      h+='<div class="ht"><b>Google Drive</b><small>Your main copy. Tankbook only sees its own hidden folder, never your other files.</small></div><button class="btn pri'+(busy==='connect'?' busy':'')+'" data-gd="connect" type="button" style="width:100%;margin-top:12px"'+(busy?' disabled':'')+'>'+(busy==='connect'?'Signing in…':'Sign in with Google')+'</button>';
     }else{
-      var s=status();
-      h+='<div class="health '+(s.state==='ok'?'ok':'warn')+'"><span class="hd"></span><div class="ht"><b>Google Drive · main copy</b><small>'+esc(s.text)+'</small><small>'+esc(st.email)+' · <button class="lnk" data-gd="off" type="button">Sign out</button></small></div></div>'+
-        '<div class="brow"><button class="btn pri" data-gd="backup" type="button"'+(busy?' disabled':'')+'>'+(busy==='backup'?'Backing up…':'Back up now')+'</button><button class="btn" data-gd="restore" type="button"'+(busy?' disabled':'')+'>'+(busy==='restore'?'Opening…':'Restore')+'</button></div>'+
-        (choose?'<div class="brow"><button class="btn" data-gd="restore-drive" type="button">From Google Drive</button><button class="btn" data-gd="restore-gh" type="button">From GitHub</button></div>':'');
+      var s=status(),flashing=Date.now()-flashAt<1200,spin=busy==='backup'||busy==='restore';
+      h+='<div class="health '+(s.state==='ok'?'ok':'warn')+'"><span class="hd'+(spin?' spin':flashing?' flash':'')+'" aria-hidden="true"></span><div class="ht"><b>Google Drive · main copy</b><small class="'+(flashing?'fresh':'')+'">'+esc(s.text)+'</small><small>'+esc(st.email)+'</small></div></div>'+
+        '<div class="brow"><button class="btn pri'+(busy==='backup'?' busy':'')+'" data-gd="backup" type="button"'+(busy?' disabled':'')+'>'+(busy==='backup'?'Backing up…':'Back up now')+'</button><button class="btn'+(busy==='restore'?' busy':'')+'" data-gd="restore" type="button"'+(busy?' disabled':'')+'>'+(busy==='restore'?'Opening…':'Restore')+'</button></div>'+
+        (choose?'<div class="brow choose"><button class="btn" data-gd="restore-drive" type="button"'+(busy?' disabled':'')+'>From Google Drive</button><button class="btn" data-gd="restore-gh" type="button"'+(busy?' disabled':'')+'>From GitHub</button></div>':'');
     }
     if(msg)h+='<p class="hint" role="status" style="margin:10px 0 0'+(msgBad?';color:var(--bad)':'')+'">'+esc(msg)+'</p>';
     return h;
   }
+  function manage(){return '<div id="gdmanage">'+(st.email?'<button class="btn ghost" data-gd="off" type="button" style="width:100%;margin-bottom:12px">Sign out of Google ('+esc(st.email)+')</button>':'')+'</div>'}
   function openImport(text){
     var imp=document.querySelector('[data-act="import"]');if(!imp)throw new Error('Open More and try again.');
     imp.click();
@@ -114,13 +115,20 @@
     });
   }
   function go(kind,fn){run(kind,fn)}
-  function paint(){var w=document.getElementById('gdwrap');if(w)w.innerHTML=inner();emit()}
+  function paint(){
+    var ok=status().state==='ok';
+    if(ok&&!prevOk){flashAt=Date.now();setTimeout(paint,1300)}
+    prevOk=ok;
+    var w=document.getElementById('gdwrap');if(w)w.innerHTML=inner();
+    var m=document.getElementById('gdmanage');if(m)m.outerHTML=manage();
+    var l=document.getElementById('gdlive'),t=st.email?status().text:'';if(l&&t!==lastLive){lastLive=t;l.textContent=t}
+    emit()}
   function run(kind,fn){
     if(busy)return;busy=kind;msg='';msgBad=false;paint();
     Promise.resolve().then(fn).then(function(m){if(m)msg=m},function(e){msg=(e&&e.message)||'Something went wrong.';msgBad=true}).then(function(){busy='';paint()});
   }
   var api_={
-    status:status,autoSave:autoSave,card:function(){return '<div id="gdwrap">'+inner()+'</div>'},
+    status:status,autoSave:autoSave,manage:manage,card:function(){var t=st.email?status().text:'';lastLive=t;return '<div id="gdwrap">'+inner()+'</div><span id="gdlive" class="sr" role="status" aria-live="polite">'+esc(t)+'</span>'},
     _state:function(){return st}
   };
   window.TB_GD=api_;
