@@ -327,6 +327,12 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .dotf,.dote{display:inline-block;width:6px;height:6px;border-radius:50%}
 .dotf{background:var(--acc)}.dote{background:#e8a33d}
 
+/* backup card */
+.bk .health{padding:2px 0}.bk .ht b{display:block;font-size:14px}.bk .ht small{display:block;font-size:12px;color:var(--ink2);margin-top:1px;overflow-wrap:anywhere}
+.bk .brow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.bk .bk-sep{height:1px;background:var(--line);margin:14px 0}
+.lnk{background:none;border:0;padding:0;margin:0;color:var(--acc);font:inherit;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bk-manage[open] summary span::after{content:''}
+.bk-manage{margin-top:10px}.bk-manage>div{padding-top:8px}.bk-manage .card{margin-top:10px}
 /* polish: more-stats, donut, log tools, swipe, trips, health, report */
 .more-stats{border-top:1px solid var(--line);margin-top:2px}
 .more-stats summary{list-style:none;display:flex;justify-content:center;align-items:center;gap:6px;padding:12px 0 2px;font-weight:600;font-size:13px;color:var(--acc);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -604,11 +610,23 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
   var dl={save:async function(o){var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
   window.claude={use:async function(n){if(n==='downloads')return dl;if(cfg&&n==='db')return db;if(cfg&&n==='user')return{id:async function(){return 'me'}};return null}};
   window.TB_WEB=true;
-  window.TB_MORE=function(status){
-    var h='<div class="sec-title">Sync</div>'+(cfg?status:'')+'<div class="card" style="margin-top:12px">';
-    if(cfg)h+='<p class="hint" style="margin:0 0 10px">Syncing to <b>'+cfg.repo.replace(/</g,'&lt;')+'</b>. Your data is stored in that private repo and shared between your phones.</p><button class="btn danger" data-act="gh-off" type="button">Disconnect</button>';
-    else h+='<p class="hint" style="margin:0 0 10px">Optional. Paste a private repo name and a fine-grained token (Contents: read and write on that repo only) to back up and sync across phones.</p><label class="fld"><span>Repository</span><input id="gh-repo" placeholder="your-name/tankbook-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label><label class="fld"><span>Token</span><input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label><p class="hint" id="gh-msg" style="margin:6px 0"></p><button class="btn pri" data-act="gh-on" type="button">Connect</button>';
-    return h+'</div>'+(window.TB_GD?window.TB_GD.card():'');
+  function xe(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  window.TB_GH={on:function(){return !!cfg},text:async function(){
+    var f=await load(true),d=(f&&f.docs)||{};
+    if(!cfg||!d.fuel_fills||!d.fuel_meta)throw new Error('No GitHub copy yet.');
+    var m=d.fuel_meta,j=d.fuel_journey||{};
+    return JSON.stringify({app:'tankbook',savedAt:Date.now(),active:m.active,vehicles:m.vehicles,fills:d.fuel_fills.items||[],expenses:(d.fuel_expenses||{}).items||[],odos:j.odos||[],trips:j.trips||[]});
+  }};
+  window.TB_GH_ROW=function(info){
+    info=info||{st:'warn',msg:'',sub:''};
+    return '<div class="health'+(cfg?' '+info.st:'')+'" id="ghrow"><span class="hd"'+(cfg?'':' style="background:var(--ink2)"')+'></span><div class="ht"><b>Second copy · GitHub</b><small>'+(cfg?xe(info.msg):'Not set up. Add one under Manage.')+'</small></div></div>';
+  };
+  window.TB_MORE=function(status,info){
+    var h='<div class="sec-title">Backup</div><div class="card bk">'+(window.TB_GD?window.TB_GD.card():'')+'<div class="bk-sep"></div>'+window.TB_GH_ROW(info)+'</div>';
+    h+='<details class="more-stats bk-manage"><summary><span>Manage</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div>';
+    if(cfg)h+=status+'<p class="hint" style="margin:12px 0 10px">GitHub copy: <b>'+xe(cfg.repo)+'</b>. Kept in your private repo and shared between your phones.</p><button class="btn danger" data-act="gh-off" type="button">Disconnect GitHub</button>';
+    else h+='<p class="hint" style="margin:0 0 10px">Optional second copy. Paste a private repo name and a fine-grained token (Contents: read and write on that repo only).</p><label class="fld"><span>Repository</span><input id="gh-repo" placeholder="your-name/tankbook-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label><label class="fld"><span>Token</span><input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label><p class="hint" id="gh-msg" style="margin:6px 0"></p><button class="btn pri" data-act="gh-on" type="button">Connect</button>';
+    return h+'</div></details>';
   };
   document.addEventListener('click',async function(e){
     var b=e.target.closest&&e.target.closest('[data-act="gh-on"],[data-act="gh-off"]');if(!b)return;
@@ -942,10 +960,14 @@ function setSync(st){
   if(st==='local'&&D.storage==='fail')st='nostore';
   syncState=st;
   const el=$('#sync');if(!el)return;
-  const t={local:'On device',syncing:'Saving…',synced:'Backed up',error:'Not backed up',nostore:'Not saved'}[st];
-  el.textContent=t;el.className='chip'+(st==='error'||st==='nostore'?' err':'');
+  let t={local:'On device',syncing:'Saving…',synced:'Backed up',error:'Not backed up',nostore:'Not saved'}[st];
+  const gd=window.TB_GD&&window.TB_GD.status?window.TB_GD.status():null;
+  if(gd&&gd.state!=='off'&&st!=='nostore'){t=gd.state==='ok'?'Backed up':gd.state==='busy'?'Saving…':st==='synced'?'Synced':'Tap to back up'}
+  el.textContent=t;el.className='chip'+(st==='nostore'||(st==='error'&&!(gd&&gd.state==='ok'))?' err':'');
   {const hc=document.getElementById('health');if(hc&&typeof healthCard==='function')hc.outerHTML=healthCard()}
+  {const gr=document.getElementById('ghrow');if(gr&&window.TB_GH_ROW)gr.outerHTML=window.TB_GH_ROW(healthInfo())}
 }
+window.addEventListener('tb:gd',()=>{try{setSync(syncState)}catch(e){}});
 let clockFloor=0;
 // Timestamps never go backwards past anything this device has already seen, so a phone with a slow clock still stamps its edits and deletes after the changes it has synced.
 const nowMs=()=>{const t=Math.max(Date.now(),clockFloor+1);clockFloor=t;return t};
@@ -960,6 +982,7 @@ function touch(){
   for(const d of arguments)dirty.add(d);
   S.meta.updatedAt=nowMs();
   persistLocal();
+  try{window.dispatchEvent(new Event('tb:changed'))}catch(e){}
   if(dbCol){setSync('syncing');clearTimeout(saveTimer);saveTimer=setTimeout(()=>queue(flush),120)}
   else setSync('local');
 }
@@ -1607,14 +1630,18 @@ function viewTrends(){
   return h+'</div>';
 }
 const agoTxt=t=>{if(!t)return 'not yet';const m=Math.round((nowMs()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleString()};
-function healthCard(){
+function healthInfo(){
   let st,msg,sub;
   if(D.storage==='fail'){st='bad';msg='Cannot save on this device';sub='Export a backup now'}
   else if(D.err){st='bad';msg='Backup problem';sub=D.err}
-  else if(!dbCol){st='warn';msg='On this device only';sub=window.TB_WEB?'Connect GitHub under Sync to back up':'Not backed up to the cloud'}
+  else if(!dbCol){st='warn';msg='On this device only';sub=window.TB_WEB?'Sign in to Google or add GitHub under Backup':'Not backed up to the cloud'}
   else if(dirty.size||syncState==='syncing'){st='warn';msg='Uploading…';sub='Your latest entries are on their way'}
   else if(D.okAt){st='ok';msg='Synced '+agoTxt(D.okAt)+' ✓';sub=D.remote?D.remote.fills+' fill-ups and '+D.remote.expenses+' expenses in the cloud':'Backup is up to date'}
-  else{st='warn';msg='Not confirmed yet';sub='Tap Back up now'}
+  else{st='warn';msg='Not confirmed yet';sub='Tap Back up'}
+  return {st,msg,sub};
+}
+function healthCard(){
+  const {st,msg,sub}=healthInfo();
   return '<div class="card health '+st+'" id="health"><span class="hd"></span><div class="ht"><b>'+esc(msg)+'</b><small>'+esc(sub)+'</small></div>'+
     (st!=='ok'&&dbCol?'<button class="btn sm" data-act="sync-now" type="button">Back up</button>':'')+'</div>';
 }
@@ -1888,14 +1915,14 @@ function saveOdo(id){
   touch('fuel_journey');closeSheet();render();toast(id?'Changes saved':'Reading saved');
 }
 function viewMore(){
-  let h='<div class="stack">'+healthCard()+'<div class="sec-title">Vehicles</div><div class="card" style="padding:4px 16px">';
+  let h='<div class="stack">'+(window.TB_WEB&&D.storage!=='fail'?'':healthCard())+'<div class="sec-title">Vehicles</div><div class="card" style="padding:4px 16px">';
   S.meta.vehicles.forEach(v=>{
     h+='<div class="row" style="cursor:default"><span class="mid"><b>'+esc(v.name)+'</b><small>'+(v.id===S.meta.active?'Showing now':'')+esc(v.fuel?(v.id===S.meta.active?' · ':'')+v.fuel:'')+'</small></span>'+
        (v.id!==S.meta.active?'<button class="btn sm" data-act="pick-veh" data-id="'+esc(v.id)+'" type="button">Switch</button>':'')+
        '<button class="btn sm ghost" data-act="veh-edit" data-id="'+esc(v.id)+'" type="button">Edit</button></div>';
   });
   h+='</div><button class="btn" data-act="veh-edit" data-id="new" type="button">Add a vehicle</button>';
-  h+=(window.TB_MORE?window.TB_MORE(syncCard()):'');
+  h+=(window.TB_MORE?window.TB_MORE(syncCard(),healthInfo()):'');
   if(!window.TB_WEB)h+='<div class="sec-title">Appearance</div><div class="card"><div class="seg" role="group" aria-label="Colour scheme">'+[['auto','By car'],['ember','Ember'],['petrol','Petrol'],['classic','Classic']].map(x=>'<button type="button" data-act="pal" data-p="'+x[0]+'" aria-pressed="'+(PAL===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   if(window.TB_WEB)h+='<div class="sec-title">Reports</div><div class="card"><button class="btn pri" data-act="print-year" type="button" style="width:100%">Yearly report card · '+esc(curYear())+' (PDF)</button><p class="hint" style="margin-top:10px">Opens the print sheet. Choose Save as PDF or share it from there.</p></div>';
   let prevAt=0;try{const pv=JSON.parse(localStorage.getItem('tankbook.prev')||'null');if(pv&&pv.savedAt)prevAt=pv.savedAt}catch(e){}
