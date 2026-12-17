@@ -327,6 +327,47 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .dotf,.dote{display:inline-block;width:6px;height:6px;border-radius:50%}
 .dotf{background:var(--acc)}.dote{background:#e8a33d}
 
+/* telemetry */
+.tel{--tp:#b45cff;--tg:#2fd27f;--ty:#ffd23f;font-variant-numeric:tabular-nums}
+.tel .p{--c:var(--tp)}.tel .g{--c:var(--tg)}.tel .y{--c:var(--ty)}
+.tel-h{display:flex;justify-content:space-between;font:700 11px/1 var(--font-display);letter-spacing:.22em;text-transform:uppercase;color:var(--ink2)}
+.tel-h span:first-child{color:var(--acc)}
+.tel-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:14px}
+.tel-sum>div{min-width:0}.tel-sum small,.tel-sec small{display:block;font:600 9.5px/1 var(--font-display);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.tel-sum b{display:block;font:700 21px/1.1 var(--font-display);letter-spacing:-.02em;margin-top:6px}.tel-sum i{font:500 10px/1 var(--font-display);font-style:normal;color:var(--ink2)}
+.tel-sum .p b{color:var(--tp)}
+.tel-sub{margin:18px 0 8px;font:700 10px/1 var(--font-display);letter-spacing:.2em;text-transform:uppercase;color:var(--ink2)}
+.tel-sec{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tel-sec>div{border-radius:10px;padding:9px 10px 8px;background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 -3px 0 var(--c)}
+.tel-sec b{display:block;font:700 22px/1.1 var(--font-display);margin-top:6px}
+.trace{display:block;width:100%;height:44px;overflow:visible}
+.trace path{fill:none;stroke:var(--acc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.trace .tr-best{stroke:var(--tp);stroke-dasharray:3 4;stroke-width:1;vector-effect:non-scaling-stroke}
+.trace .tr-avg{stroke:var(--axis);stroke-width:1;vector-effect:non-scaling-stroke}
+.trace .tr-last{fill:var(--acc);stroke:var(--surface);stroke-width:2}
+.tower{list-style:none;margin:0;padding:0}
+.tower li{display:grid;grid-template-columns:22px 88px 10px 1fr 38px 40px;align-items:center;gap:8px;height:34px;border-top:1px solid var(--line);font-size:13px}
+.tower li:first-child{border-top:0}
+.tower .pos{font:700 12px/1 var(--font-display);color:var(--ink2);text-align:right}
+.tower .dt{white-space:nowrap;color:var(--ink2)}.tower .dt em{font:700 8.5px/1 var(--font-display);font-style:normal;letter-spacing:.1em;color:var(--acc-ink,#04110b);background:var(--acc);padding:2px 4px;border-radius:4px;margin-left:4px;vertical-align:1px}
+.tower .gd{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--axis);box-sizing:border-box}
+.tower .gd[style*=background]{border-color:transparent}
+.tower .bar{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.tower .bar u{display:block;height:100%;width:var(--w);background:var(--c);border-radius:3px;transform-origin:left}
+.tower .val{font:700 14px/1 var(--font-display);text-align:right}
+.tower .dl{font:600 11px/1 var(--font-display);text-align:right;color:var(--ink2)}
+.tower .best .dl{color:var(--tp);letter-spacing:.06em}
+.tower .last .val{color:var(--c)}
+.tower .gap{display:block;height:18px;line-height:18px;text-align:center;color:var(--ink2);border-top:1px solid var(--line);letter-spacing:.3em;grid-template-columns:none}
+@media (max-width:360px){.tower li{grid-template-columns:20px 66px 9px 1fr 34px 36px;gap:6px}.tower .dt em{display:none}}
+.tel-key{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:11px;color:var(--ink2)}
+.tel-key span{display:inline-flex;align-items:center;gap:5px}.tel-key i{width:9px;height:9px;border-radius:2px;background:var(--c)}.tel-key i.gd{border-radius:50%}
+@media (prefers-reduced-motion:no-preference){
+.tower .bar u{animation:telbar .5s cubic-bezier(.2,.8,.2,1) both}
+.tower li:nth-child(2) .bar u{animation-delay:.04s}.tower li:nth-child(3) .bar u{animation-delay:.08s}.tower li:nth-child(4) .bar u{animation-delay:.12s}.tower li:nth-child(5) .bar u{animation-delay:.16s}.tower li:nth-child(n+6) .bar u{animation-delay:.2s}
+.tel-sec>div{animation:bkin .35s cubic-bezier(.2,.8,.2,1) both}.tel-sec>div:nth-child(2){animation-delay:.06s}.tel-sec>div:nth-child(3){animation-delay:.12s}
+@keyframes telbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+}
 /* backup card */
 .bk .health{padding:2px 0}.bk .ht b{display:block;font-size:14px}.bk .ht small{display:block;font-size:12px;color:var(--ink2);margin-top:1px;overflow-wrap:anywhere}
 .bk .brow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.bk .bk-sep{height:1px;background:var(--line);margin:14px 0}
@@ -1588,11 +1629,35 @@ function donutCard(rows,exps){
   return '<div class="card"><h2>Where the money goes</h2><div class="sub">All time, fuel and every other cost.</div><div class="dn-wrap"><div class="dn"><svg viewBox="0 0 42 42" role="img" aria-label="Donut chart of spending by type"><circle cx="21" cy="21" r="15.9155" stroke="var(--line)"/>'+segs+'</svg><div class="dn-c"><b>'+inr(tot,0)+'</b><small>total</small></div></div>'+
     '<div class="dn-l">'+parts.map(x=>'<div><i style="background:'+x[2]+'"></i><span>'+x[0]+'</span><b>'+inr(x[1],0)+'</b><em>'+Math.round(x[1]/tot*100)+'%</em></div>').join('')+'</div></div></div>';
 }
+
+/* ---------- F1-style telemetry (Trends) ---------- */
+function telemetryCard(rows,s){
+  const valid=rows.filter(r=>r.kmpl!=null),v=veh();
+  const head='<div class="tel-h"><span>Telemetry</span><span>'+esc((v.name||'').toUpperCase())+'</span></div>';
+  if(valid.length<2)return '<div class="card tel">'+head+'<p class="hint" style="margin:10px 0 0">Needs two full-tank fills to rank your laps.</p></div>';
+  const avg=s.avgKmpl,best=s.best,last=valid[valid.length-1];
+  const tone=k=>k>=best-1e-9?'p':(k>avg?'g':'y');
+  const cell=(l,val,u,c)=>'<div'+(c?' class="'+c+'"':'')+'><small>'+l+'</small><b>'+val+'</b>'+(u?'<i>'+u+'</i>':'')+'</div>';
+  let h='<div class="card tel">'+head+'<div class="tel-sum">'+cell('Laps',s.n,'')+cell('Distance',fmtN(s.distance,0),'km')+cell('Fuel',fmtN(s.totalL,0),'L')+cell('Pace',fmtN(avg,1),'km/l')+cell('Best',fmtN(best,1),'km/l','p')+'</div>';
+  // sectors: last three laps against average
+  h+='<div class="tel-sub">Sectors · last 3</div><div class="tel-sec">'+valid.slice(-3).map((r,i,a)=>'<div class="'+tone(r.kmpl)+'"><small>S'+(i+1)+' · '+fmtShort(r.date)+'</small><b>'+fmtN(r.kmpl,1)+'</b></div>').join('')+'</div>';
+  // trace
+  const pts=valid.slice(-24),lo=Math.min.apply(null,pts.map(r=>r.kmpl)),hi=Math.max.apply(null,pts.map(r=>r.kmpl)),W=300,H=44,X=i=>pts.length>1?4+i*(W-8)/(pts.length-1):W/2,Y=k=>hi>lo?4+(hi-k)*(H-8)/(hi-lo):H/2;
+  h+='<div class="tel-sub">Trace · km/l</div><svg class="trace" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="km per litre trace, last '+pts.length+' laps"><line class="tr-best" x1="0" x2="'+W+'" y1="'+Y(best).toFixed(1)+'" y2="'+Y(best).toFixed(1)+'"/><line class="tr-avg" x1="0" x2="'+W+'" y1="'+Y(avg).toFixed(1)+'" y2="'+Y(avg).toFixed(1)+'"/><path d="'+pts.map((r,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(r.kmpl).toFixed(1)).join('')+'"/><circle class="tr-last" cx="'+X(pts.length-1).toFixed(1)+'" cy="'+Y(last.kmpl).toFixed(1)+'" r="3.2"/></svg>';
+  // timing tower
+  const rank=valid.slice().sort((a,b)=>b.kmpl-a.kmpl||b.date.localeCompare(a.date)),top=rank.slice(0,8),lastPos=rank.indexOf(last)+1;
+  const gcol={Premium:'#ff4d4d',E20:'#ffd23f',E10:'#f2f2f2'};
+  const li=(r,pos,extra)=>{const d=r.kmpl-best,isB=d>-1e-9;
+    return '<li class="'+tone(r.kmpl)+(isB?' best':'')+(r===last?' last':'')+(extra||'')+'" style="--w:'+Math.max(6,Math.round(100*r.kmpl/best))+'%"><b class="pos">'+pos+'</b><span class="dt">'+fmtShort(r.date)+(r===last?' <em>LAST</em>':'')+'</span><span class="gd" aria-hidden="true" title="'+esc(r.grade||'no grade')+'" style="'+(gcol[r.grade]?'background:'+gcol[r.grade]:'')+'"></span><i class="bar"><u></u></i><span class="val">'+fmtN(r.kmpl,1)+'</span><span class="dl">'+(isB?'BEST':'−'+fmtN(-d,1))+'</span></li>'};
+  h+='<div class="tel-sub">Timing · ranked by km/l</div><ol class="tower">'+top.map((r,i)=>li(r,i+1)).join('')+(lastPos>top.length?'<li class="gap" aria-hidden="true">···</li>'+li(last,lastPos):'')+'</ol>';
+  h+='<div class="tel-key"><span><i class="p"></i>Best</span><span><i class="g"></i>Above pace</span><span><i class="y"></i>Below pace</span><span><i class="gd" style="background:#ff4d4d"></i>Premium</span><span><i class="gd" style="background:#ffd23f"></i>E20</span><span><i class="gd" style="background:#f2f2f2"></i>E10</span></div></div>';
+  return h;
+}
 function viewTrends(){
   const rows=computeFills(vf()),exps=vs();
   if(!rows.length&&!exps.length)return '<div class="stack"><div class="card empty">'+ART+'<h2>Charts appear here</h2><p>Log a few fill-ups and your mileage, spending and fuel price trends will show up.</p><div class="btns"><button class="btn pri" data-act="add" type="button">Add a fill-up</button></div></div></div>';
   const s=summarize(rows,exps,todayIso());
-  let h='<div class="stack">'+calCard();
+  let h='<div class="stack">'+telemetryCard(rows,s)+calCard();
   // mileage
   const valid=rows.filter(r=>r.kmpl!=null).slice(-24);
   h+='<div class="card"><h2>Mileage per fill-up</h2><div class="sub">km per litre, full tank to full tank.'+(s.avgKmpl!=null?' The grey line is your average, '+fmtN(s.avgKmpl,1)+'.':'')+' Tap or drag the chart to read a value.</div>';
