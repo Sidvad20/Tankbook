@@ -542,6 +542,7 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
 /* ---- opening animation (first load only; tab switches get a soft fade) ---- */
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes tabsUp{from{opacity:0;transform:translate(-50%,100%)}to{opacity:1;transform:translateX(-50%)}}
 @keyframes slideUp{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:none}}
 @keyframes pop{0%{opacity:0;transform:scale(.5)}100%{opacity:1;transform:none}}
 @keyframes needle{from{transform:rotate(-80deg)}60%{transform:rotate(14deg)}to{transform:rotate(0)}}
@@ -554,7 +555,7 @@ html.splashing body>*:not(#splash),html.splashing body>*:not(#splash) *{animatio
 .intro #view .stack>*:nth-child(3){animation-delay:.18s}
 .intro #view .stack>*:nth-child(4){animation-delay:.27s}
 .intro #view .stack>*:nth-child(n+5){animation-delay:.36s}
-.intro .tabs{animation:slideUp .35s .1s cubic-bezier(.2,.7,.2,1) both}
+.intro .tabs{animation:tabsUp .35s .1s cubic-bezier(.2,.7,.2,1) both}
 .intro .fab{animation:pop .35s .35s cubic-bezier(.3,1.5,.5,1) both}
 .intro .g-fill.draw{animation-duration:.8s;animation-delay:.1s}
 .intro .g-last{animation:dotIn .3s .8s cubic-bezier(.3,1.6,.5,1) both;transform-box:fill-box;transform-origin:center}
