@@ -1300,7 +1300,7 @@ function cluster(v,s,rows){
     h+='<svg class="gauge" viewBox="0 0 240 146" role="img" aria-label="Average mileage '+fmtN(s.avgKmpl,1)+' kilometres per litre">'+gaugeSvg(s.avgKmpl,s.best,s.lastKmpl)+'</svg>'+
       '<div class="cl-stats"><div><span>Best</span><b>'+fmtN(s.best,1)+'</b></div><div><span>Worst</span><b>'+fmtN(s.worst,1)+'</b></div>'+
       '<div><span>Last fill</span><b>'+(s.lastKmpl!=null?fmtN(s.lastKmpl,1):'—')+'</b>'+(d!=null?'<em class="'+(d>=0?'up':'down')+'">'+(d>=0?'▲':'▼')+fmtN(Math.abs(d),1)+'</em>':'')+'</div>'+
-      (v.tank>0?'<div><span>Full tank</span><b>~'+fmtN(Math.round(v.tank*s.avgKmpl),0)+' km</b></div>':'')+'</div>'+carArt(v);
+      (v.tank>0?'<div><span>Full tank</span><b>~'+fmtN(Math.round(v.tank*s.avgKmpl),0)+' km</b></div>':'')+'</div>';
   }else{
     h+='<p class="cl-empty">Mileage shows up after your second full-tank fill. Turn on Full tank each time you fill to the brim.</p>';
   }
