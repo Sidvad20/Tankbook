@@ -327,6 +327,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .dotf,.dote{display:inline-block;width:6px;height:6px;border-radius:50%}
 .dotf{background:var(--acc)}.dote{background:#e8a33d}
 
+.tc-o{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.tc-o small{font:600 9.5px/1 var(--font-display);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}.tc-o b{font:700 14px/1 var(--font-display);font-variant-numeric:tabular-nums}
 /* telemetry */
 .tel{--tp:#b45cff;--tg:#2fd27f;--ty:#ffd23f;font-variant-numeric:tabular-nums}
 .tel .p{--c:var(--tp)}.tel .g{--c:var(--tg)}.tel .y{--c:var(--ty)}
@@ -1892,6 +1893,10 @@ function readingsAll(){
   const out=[];
   vf().forEach(f=>out.push({date:f.date,odo:f.odo,src:'fill'}));
   S.odos.filter(o=>o.veh===veh().id).forEach(o=>out.push({date:o.date,odo:o.odo,src:'odo',id:o.id,note:o.note,time:o.time}));
+  S.trips.filter(t=>t.veh===veh().id).forEach(t=>{
+    if(Number.isFinite(t.odoStart)&&t.odoStart>0)out.push({date:t.start,odo:t.odoStart,src:'trip'});
+    if(Number.isFinite(t.odoEnd)&&t.odoEnd>0)out.push({date:t.end||t.start,odo:t.odoEnd,src:'trip'});
+  });
   return out.sort((a,b)=>a.date.localeCompare(b.date)||a.odo-b.odo);
 }
 function lastOdoReading(){const l=S.odos.filter(o=>o.veh===veh().id).map(o=>o.odo);return l.length?Math.max.apply(null,l):null}
@@ -1923,6 +1928,7 @@ function tripRow(t,s,tollList){
     '<div class="tc-h"><b>'+esc(t.name)+'</b><span>'+when+'</span></div>'+
     '<div class="route"><span class="dt"></span><span class="ln"></span><span class="km">'+fmtN(t.km,t.km%1?1:0)+' km</span><span class="ln b"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></div>'+
     (c.ok?'<div class="tc-s">'+cell('Est. cost',inr(c.total,0))+cell('Per km',c.perKm!=null?inr(c.perKm,2):'—')+(c.each!=null?cell('Each of '+t.people,inr(c.each,0)):c.tolls>0?cell('Tolls',inr(c.tolls,0)):cell('Fuel',c.fuel!=null?inr(c.fuel,0):'—'))+'</div>':'<div class="tc-s" style="grid-template-columns:1fr"><div><small>Cost</small><b>Needs two full tanks to estimate</b></div></div>')+
+    (Number.isFinite(t.odoStart)&&t.odoStart>0?'<div class="tc-o"><small>Odometer</small><b>'+fmtN(t.odoStart,0)+(Number.isFinite(t.odoEnd)&&t.odoEnd>0?' → '+fmtN(t.odoEnd,0):'')+' km</b></div>':'')+
     (t.note?'<div class="tc-n">'+esc(t.note)+'</div>':'')+'</button>';
 }
 function viewJourney(){
@@ -1969,19 +1975,28 @@ function openTrip(id){
   openSheet('<div class="sheet-h"><h2>'+(t?'Edit trip':'New trip')+'</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
     fld('Trip name','tr-name',d.name,'placeholder="e.g. Bangalore and Mysore"')+
     '<div class="two">'+fld('Start date','tr-start',d.start,'type="date"')+fld('End date (optional)','tr-end',d.end,'type="date"')+'</div>'+
+    '<div class="two">'+fld('Start odometer (km)','tr-o1',d.odoStart>0?d.odoStart:'','inputmode="decimal" placeholder="'+(readingsAll().length?fmtN(readingsAll()[readingsAll().length-1].odo,0):'optional')+'"')+fld('End odometer (km)','tr-o2',d.odoEnd>0?d.odoEnd:'','inputmode="decimal" placeholder="optional"')+'</div>'+
     '<div class="two">'+fld('Distance (km)','tr-km',d.km,'inputmode="decimal" placeholder="0"')+fld('People sharing','tr-people',d.people>1?d.people:'','inputmode="numeric" placeholder="1"')+'</div>'+
+    '<p class="hint" id="tr-hint" style="margin:-2px 0 6px">With both readings, the distance fills in by itself.</p>'+
     fld('Notes (optional)','tr-note',d.note,'placeholder="Route, who came along"')+
     '<p class="err" id="f-err" role="alert"></p>'+
     '<button class="btn pri" data-act="save-trip" data-id="'+(t?esc(t.id):'')+'" type="button">'+(t?'Save changes':'Save')+'</button>'+
     (t?'<button class="btn danger" data-act="del" data-kind="trip" data-id="'+esc(t.id)+'" type="button">Delete</button>':''));
+  const o1=$('#tr-o1'),o2=$('#tr-o2'),kmEl=$('#tr-km');
+  const sync=()=>{const a=num(o1.value),b=num(o2.value);if(a>0&&b>a){kmEl.value=String(Math.round((b-a)*10)/10);kmEl.readOnly=true}else kmEl.readOnly=false};
+  o1.addEventListener('input',sync);o2.addEventListener('input',sync);sync();
 }
 function saveTrip(id){
-  const name=val('tr-name'),start=val('tr-start'),end=val('tr-end'),km=num(val('tr-km'));
+  const name=val('tr-name'),start=val('tr-start'),end=val('tr-end'),o1=num(val('tr-o1')),o2=num(val('tr-o2'));
+  let km=num(val('tr-km'));
   if(!name)return showErr('Name the trip.');
   if(!start)return showErr('Pick a date.');
+  if(val('tr-o2')&&!(o1>0))return showErr('Enter the start reading too.');
+  if(o1>0&&o2>0&&!(o2>o1))return showErr('The end reading must be higher than the start reading.');
+  if(o1>0&&o2>o1)km=Math.round((o2-o1)*10)/10;
   if(!(km>0))return showErr('Enter the distance.');
   if(end&&end<start)return showErr('The end date is before the start date.');
-  const pp=Math.round(num(val('tr-people')));const body={name,start,end,km:Math.round(km*10)/10,note:val('tr-note'),people:pp>1?pp:0,u:nowMs()};
+  const pp=Math.round(num(val('tr-people')));const body={name,start,end,km:Math.round(km*10)/10,note:val('tr-note'),people:pp>1?pp:0,odoStart:o1>0?Math.round(o1*10)/10:null,odoEnd:o1>0&&o2>o1?Math.round(o2*10)/10:null,u:nowMs()};
   if(id){const t=S.trips.find(x=>x.id===id);if(t)Object.assign(t,body)}
   else S.trips.push(Object.assign({id:uid(),veh:veh().id},body));
   touch('fuel_journey');closeSheet();render();toast(id?'Changes saved':'Trip saved');
@@ -2258,7 +2273,7 @@ function checkBackup(j){
   const R=[['fills','Fill-up',(x,w,i)=>!isD(x.date)?w+' '+(i+1)+' has no valid date.':!fin(x.odo)||x.odo<0?w+' '+(i+1)+' has no valid odometer.':!fin(x.l)||x.l<=0?w+' '+(i+1)+' has no valid litres.':!fin(x.total)||x.total<0?w+' '+(i+1)+' has no valid total.':(x.ppl!=null&&x.ppl!==''&&!fin(x.ppl))?w+' '+(i+1)+' has an invalid price.':''],
     ['expenses','Expense',(x,w,i)=>!isD(x.date)?w+' '+(i+1)+' has no valid date.':!fin(x.amount)||x.amount<0?w+' '+(i+1)+' has no valid amount.':(x.odo!=null&&x.odo!==''&&!fin(x.odo))?w+' '+(i+1)+' has an invalid odometer.':''],
     ['odos','Odometer reading',(x,w,i)=>!isD(x.date)?w+' '+(i+1)+' has no valid date.':!fin(x.odo)||x.odo<0?w+' '+(i+1)+' has no valid reading.':''],
-    ['trips','Trip',(x,w,i)=>!isD(x.start)?w+' '+(i+1)+' has no valid start date.':(x.end&&!isD(x.end))?w+' '+(i+1)+' has an invalid end date.':!fin(x.km)||x.km<=0?w+' '+(i+1)+' has no valid distance.':'']];
+    ['trips','Trip',(x,w,i)=>!isD(x.start)?w+' '+(i+1)+' has no valid start date.':(x.end&&!isD(x.end))?w+' '+(i+1)+' has an invalid end date.':!fin(x.km)||x.km<=0?w+' '+(i+1)+' has no valid distance.':(x.odoStart!=null&&(!fin(x.odoStart)||x.odoStart<=0))||(x.odoEnd!=null&&(!fin(x.odoEnd)||x.odoEnd<=0))?w+' '+(i+1)+' has an invalid odometer reading.':(x.odoStart!=null&&x.odoEnd!=null&&x.odoEnd<=x.odoStart)?w+' '+(i+1)+' ends below where it starts.':'']];
   for(const r of R){const a=j[r[0]]||[];for(let i=0;i<a.length;i++){const e=base(a[i],r[1],i)||r[2](a[i],r[1],i);if(e)return e}}
   return '';
 }
