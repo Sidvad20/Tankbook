@@ -1899,7 +1899,11 @@ function readingsAll(){
   });
   return out.sort((a,b)=>a.date.localeCompare(b.date)||a.odo-b.odo);
 }
-function lastOdoReading(){const l=S.odos.filter(o=>o.veh===veh().id).map(o=>o.odo);return l.length?Math.max.apply(null,l):null}
+function lastOdoReading(){
+  const l=S.odos.filter(o=>o.veh===veh().id).map(o=>o.odo);
+  S.trips.filter(t=>t.veh===veh().id).forEach(t=>{if(t.odoStart>0)l.push(t.odoStart);if(t.odoEnd>0)l.push(t.odoEnd)});
+  return l.length?Math.max.apply(null,l):null;
+}
 // Distance per calendar year, estimated by spreading each gap between two readings evenly over its days.
 function yearKm(rd){
   const res={};
