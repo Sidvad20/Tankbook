@@ -223,6 +223,11 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 }
 @keyframes carDraw{from{stroke-dashoffset:1;opacity:0}to{stroke-dashoffset:0}}
 /* crisp pass */
+.life{padding-top:14px;padding-bottom:14px}.life-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.life-h h2{margin:0}
+.life-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.life-g span{display:block;font-size:12px;color:var(--ink2);font-weight:500}.life-g b{font-size:19px;white-space:nowrap}.life-g small{font-size:12px;color:var(--ink2);font-weight:500}
+.stn{margin-top:8px}.stn .end b small{display:inline;font-size:12px;color:var(--ink2);font-weight:500}.stn .end>small{display:block;font-size:12px;color:var(--ink2);font-weight:500}.tagc{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:6px;background:var(--acc-wash);color:var(--acc);margin-left:4px;vertical-align:2px}
+.tc-x{font-size:12.5px;color:var(--ink2);margin-top:8px}
+
 :root[data-pal="seltos"] .tel{--tg:var(--acc)}
 html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 .num,.stat .v,.hero .big,.odo i,.cl-stats b,.end b{font-variant-numeric:tabular-nums}
@@ -811,7 +816,37 @@ function monthly(rows,exps,maxN){
   return out;
 }
 
-function upcoming(v,lastOdo,today){
+function addYears(iso,n){
+  const y=+iso.slice(0,4)+n,m=iso.slice(5,7),d=+iso.slice(8,10);
+  const dim=new Date(Date.UTC(y,+m,0)).getUTCDate();
+  return y+'-'+m+'-'+String(Math.min(d,dim)).padStart(2,'0');
+}
+function isoPlusDays(iso,n){const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+Math.round(n));return d.toISOString().slice(0,10)}
+// Average km per day from odometer readings (ascending by date). Uses the last ~120 days when there is enough history.
+function kmPerDay(rd){
+  if(!rd||rd.length<2)return null;
+  const last=rd[rd.length-1],lim=dayNum(last.date)-120;
+  let first=rd[0];
+  for(const r of rd){if(dayNum(r.date)>=lim&&dayNum(last.date)-dayNum(r.date)>=30){first=r;break}}
+  const days=dayNum(last.date)-dayNum(first.date),km=last.odo-first.odo;
+  if(days<7||!(km>0))return null;
+  return km/days;
+}
+// Per-pump stats from computed fill rows.
+function stationStats(rows){
+  const m={};
+  rows.forEach(r=>{
+    const k=String(r.station||'').trim();if(!k)return;
+    const o=m[k]||(m[k]={name:k,n:0,litres:0,spend:0,km:[],last:''});
+    o.n++;o.litres+=r.l||0;o.spend+=r.total||0;
+    if(r.kmpl!=null&&isFinite(r.kmpl))o.km.push(r.kmpl);
+    if(r.date>o.last)o.last=r.date;
+  });
+  return Object.values(m).map(o=>({name:o.name,n:o.n,litres:r2(o.litres),spend:r2(o.spend),last:o.last,
+    avgPpl:o.litres>0?o.spend/o.litres:null,kmpl:o.km.length?r2(sum(o.km,x=>x)/o.km.length):null}))
+    .sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));
+}
+function upcoming(v,lastOdo,today,kpd){
   const out=[],t=dayNum(today);
   const dateItem=(label,iso)=>{
     if(!iso)return;
@@ -825,8 +860,20 @@ function upcoming(v,lastOdo,today){
   if(v.svcKm&&lastOdo!=null){
     const r=v.svcKm-lastOdo;
     out.push({label:'Service due by distance',detail:r<=0?fmtN(Math.round(-r),0)+' km overdue':'in '+fmtN(Math.round(r),0)+' km',
-      when:fmtN(v.svcKm,0)+' km',state:r<=0?'bad':r<=1000?'soon':'ok',sort:r/40});
+      when:fmtN(v.svcKm,0)+' km'+(kpd>0&&r>0?' · around '+fmtDate(isoPlusDays(today,r/kpd)):''),state:r<=0?'bad':r<=1000?'soon':'ok',sort:r/40});
   }
+  // tyres: by distance from last change, or by age (5 years), whichever comes first
+  {
+    const c=[];
+    if(v.tyreOdo>0&&lastOdo!=null){const due=v.tyreOdo+(v.tyreKm>0?v.tyreKm:40000),r=due-lastOdo;
+      c.push({label:'Tyres',detail:r<=0?fmtN(Math.round(-r),0)+' km overdue':'in '+fmtN(Math.round(r),0)+' km',
+        when:'change at '+fmtN(due,0)+' km'+(kpd>0&&r>0?' · around '+fmtDate(isoPlusDays(today,r/kpd)):''),state:r<=0?'bad':r<=2000?'soon':'ok',sort:kpd>0?r/kpd:r/40})}
+    if(v.tyreDate){const iso=addYears(v.tyreDate,5),d=dayNum(iso)-t;
+      c.push({label:'Tyres',detail:d<0?(-d)+' day'+(d===-1?'':'s')+' overdue':'in '+d+' day'+(d===1?'':'s'),when:'5 years old on '+fmtDate(iso),state:d<0?'bad':d<=60?'soon':'ok',sort:d})}
+    if(c.length)out.push(c.sort((a,b)=>a.sort-b.sort)[0]);
+  }
+  if(v.batDate){const iso=addYears(v.batDate,3),d=dayNum(iso)-t;
+    out.push({label:'Battery check',detail:d<0?(-d)+' day'+(d===-1?'':'s')+' overdue':'in '+d+' day'+(d===1?'':'s'),when:fmtDate(iso),state:d<0?'bad':d<=30?'soon':'ok',sort:d})}
   return out.sort((a,b)=>a.sort-b.sort);
 }
 
@@ -1453,6 +1500,7 @@ function viewOverview(){
   }
   let h='<div class="stack">';
   h+=cluster(v,s,rows);
+  h+=lifeCard(rows,exps);
   // stats
   const mk=x=>'<div class="stat"><div class="label">'+x[0]+'</div><div class="v">'+x[1]+(x[2]?'<small>'+x[2]+'</small>':'')+'</div></div>';
   const st1=[
@@ -1469,11 +1517,11 @@ function viewOverview(){
   h+='<div class="card"><div class="grid2">'+st1.map(mk).join('')+'</div><details class="more-stats"><summary><span>More stats</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="grid2">'+st2.map(mk).join('')+'</div></details></div>';
   h+=tripCard(s,rows);
   // reminders
-  const up=upcoming(v,s.lastOdo,todayIso());
+  const up=upcoming(v,s.lastOdo,todayIso(),kmPerDay(readingsAll()));
   h+='<div class="card"><h2>Coming up</h2>';
   if(up.length){
     h+=up.map(u=>'<div class="rem"><div class="remi">'+rchip(u.label)+'<div>'+esc(u.label)+'<small>'+esc(u.when)+'</small></div></div><span class="pill '+u.state+'"><span aria-hidden="true">'+pillIcon[u.state]+'</span>'+esc(u.detail)+'</span></div>').join('');
-  }else h+='<p class="sub" style="margin:6px 0 10px">Add insurance, PUC and service dates to get a countdown here.</p>';
+  }else h+='<p class="sub" style="margin:6px 0 10px">Add insurance, PUC, service, tyre and battery dates to get a countdown here.</p>';
   h+='<div class="btns-row" style="margin-top:6px"><button class="btn sm" data-act="veh-edit" data-id="'+esc(v.id)+'" type="button">Edit reminders</button>'+
      '<button class="btn sm" data-act="add-service" type="button">Log a service</button></div></div>';
   // recent
@@ -1483,6 +1531,21 @@ function viewOverview(){
        '<button class="btn sm ghost" data-act="tab" data-tab="log" type="button" style="margin-top:6px">See full log</button></div>';
   }
   return h+'</div>';
+}
+function lifeCard(rows,exps){
+  const rd=readingsAll();if(rd.length<2)return '';
+  const km=rd[rd.length-1].odo-rd[0].odo,spend=sum(rows,r=>r.total)+sum(exps.filter(e=>!isCredit(e)),e=>e.amount);
+  const kpd=kmPerDay(rd);
+  const c=(l,v,u)=>'<div><span>'+l+'</span><b class="num">'+v+(u?'<small> '+u+'</small>':'')+'</b></div>';
+  return '<div class="card life"><div class="life-h"><h2>Lifetime</h2><span class="sub">since '+fmtDate(rd[0].date)+'</span></div><div class="life-g">'+
+    c('Distance',fmtN(km,0),'km')+c('Total spent',inr(spend,0),'')+c('Per day',kpd?fmtN(kpd,0):'—',kpd?'km':'')+'</div></div>';
+}
+function stationCard(rows){
+  const st=stationStats(rows);if(st.length<2)return '';
+  const best=st.filter(x=>x.kmpl!=null).reduce((m,x)=>!m||x.kmpl>m.kmpl?x:m,null),cheap=st.filter(x=>x.avgPpl!=null).reduce((m,x)=>!m||x.avgPpl<m.avgPpl?x:m,null);
+  return '<div class="card"><h2>Fuel stations</h2><div class="sub">Average price and mileage at each pump. Tap one to see its fill-ups.</div><div class="stn">'+
+    st.slice(0,8).map(x=>'<button class="row" type="button" data-act="st-go" data-s="'+esc(x.name)+'"><span class="mid"><b>'+esc(x.name)+(cheap===x?' <i class="tagc">Cheapest</i>':'')+'</b><small>'+x.n+' fill'+(x.n===1?'':'s')+' · '+inr(x.spend,0)+' · last '+fmtShort(x.last)+'</small></span>'+
+      '<span class="end"><b>'+(x.avgPpl!=null?inr(x.avgPpl,2)+'<small>/L</small>':'—')+'</b><small>'+(x.kmpl!=null?fmtN(x.kmpl,1)+' km/l':'no mileage yet')+(best===x?' · best':'')+'</small></span></button>').join('')+'</div></div>';
 }
 function tripCard(s,rows){
   const lastP=rows.length?rows[rows.length-1]:null;
@@ -1704,6 +1767,7 @@ function viewTrends(){
   }
   h+='</div>';
   h+=donutCard(rows,exps);
+  h+=stationCard(rows);
   // price
   const pr=rows.slice().sort((a,b)=>a.date.localeCompare(b.date)).filter(r=>r.ppl>0).slice(-24);
   h+='<div class="card"><h2>Fuel price paid</h2><div class="sub">Rupees per litre at each fill-up.</div>';
@@ -1948,6 +2012,15 @@ function tripSum(t,s,tollList){
   const total=(fuel||0)+tolls;
   return {fuel,tolls,total,ok:fuel!=null||tolls>0,perKm:t.km>0?total/t.km:null,each:t.people>1?total/t.people:null};
 }
+function tripExtra(t){
+  const end=t.end||t.start,days=Math.max(1,dayNum(end)-dayNum(t.start)+1);
+  const fr=computeFills(vf()).filter(f=>f.kmpl!=null&&f.date>=t.start&&f.date<=end);
+  const kmpl=fr.length?sum(fr,f=>f.kmpl)/fr.length:null;
+  const parts=[days+' day'+(days===1?'':'s')];
+  if(days>1)parts.push(fmtN(t.km/days,0)+' km/day');
+  if(kmpl!=null)parts.push(fmtN(kmpl,1)+' km/l on trip fills');
+  return '<div class="tc-x">'+parts.map(esc).join(' · ')+'</div>';
+}
 function tripRow(t,s,tollList){
   const when=t.end&&t.end!==t.start?fmtShort(t.start)+' – '+fmtDate(t.end):fmtDate(t.start);
   const c=tripSum(t,s,tollList);
@@ -1956,7 +2029,7 @@ function tripRow(t,s,tollList){
     '<div class="tc-h"><b>'+esc(t.name)+'</b><span>'+when+'</span></div>'+
     '<div class="route"><span class="dt"></span><span class="ln"></span><span class="km">'+fmtN(t.km,t.km%1?1:0)+' km</span><span class="ln b"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></div>'+
     (c.ok?'<div class="tc-s">'+cell('Est. cost',inr(c.total,0))+cell('Per km',c.perKm!=null?inr(c.perKm,2):'—')+(c.each!=null?cell('Each of '+t.people,inr(c.each,0)):c.tolls>0?cell('Tolls',inr(c.tolls,0)):cell('Fuel',c.fuel!=null?inr(c.fuel,0):'—'))+'</div>':'<div class="tc-s" style="grid-template-columns:1fr"><div><small>Cost</small><b>Needs two full tanks to estimate</b></div></div>')+
-    (Number.isFinite(t.odoStart)&&t.odoStart>0?'<div class="tc-o"><small>Odometer</small><b>'+fmtN(t.odoStart,0)+(Number.isFinite(t.odoEnd)&&t.odoEnd>0?' → '+fmtN(t.odoEnd,0):'')+' km</b></div>':'')+
+    tripExtra(t)+(Number.isFinite(t.odoStart)&&t.odoStart>0?'<div class="tc-o"><small>Odometer</small><b>'+fmtN(t.odoStart,0)+(Number.isFinite(t.odoEnd)&&t.odoEnd>0?' → '+fmtN(t.odoEnd,0):'')+' km</b></div>':'')+
     (t.note?'<div class="tc-n">'+esc(t.note)+'</div>':'')+'</button>';
 }
 function viewJourney(){
@@ -2209,6 +2282,10 @@ function openVeh(id){
     '<div class="sec-title" style="margin-top:6px">Reminders</div>'+
     '<div class="two">'+fld('Insurance renewal','v-ins',v.insDate||'','type="date"')+fld('PUC expiry','v-puc',v.pucDate||'','type="date"')+'</div>'+
     '<div class="two">'+fld('Next service at (km)','v-svck',v.svcKm||'','inputmode="numeric" placeholder="e.g. 20000"')+fld('Next service by date','v-svcd',v.svcDate||'','type="date"')+'</div>'+
+    '<div class="sec-title" style="margin-top:6px">Tyres and battery</div>'+
+    '<div class="two">'+fld('Tyres changed on','v-tyd',v.tyreDate||'','type="date"')+fld('Tyres changed at (km)','v-tyo',v.tyreOdo||'','inputmode="numeric" placeholder="optional"')+'</div>'+
+    '<div class="two">'+fld('Tyre life (km)','v-tyk',v.tyreKm||'','inputmode="numeric" placeholder="40000"')+fld('Battery fitted on','v-bat',v.batDate||'','type="date"')+'</div>'+
+    '<p class="hint" style="margin:-2px 0 8px">Tyres are flagged at their km limit or at 5 years old, the battery at 3 years.</p>'+
     '<p class="err" id="f-err" role="alert"></p>'+
     '<button class="btn pri" data-act="save-veh" data-id="'+esc(id)+'" type="button">Save</button>'+
     (id!=='new'&&S.meta.vehicles.length>1?'<button class="btn danger" data-act="del-veh" data-id="'+esc(id)+'" type="button">Delete vehicle and its entries</button>':''));
@@ -2216,7 +2293,7 @@ function openVeh(id){
 function saveVeh(id){
   const name=val('v-name');
   if(!name)return showErr('Give the vehicle a name.');
-  const body={name,fuel:val('v-fuel'),tank:num(val('v-tank'))>0?num(val('v-tank')):'',insDate:val('v-ins'),pucDate:val('v-puc'),svcKm:num(val('v-svck'))>0?num(val('v-svck')):'',svcDate:val('v-svcd')};
+  const body={name,fuel:val('v-fuel'),tank:num(val('v-tank'))>0?num(val('v-tank')):'',insDate:val('v-ins'),pucDate:val('v-puc'),svcKm:num(val('v-svck'))>0?num(val('v-svck')):'',svcDate:val('v-svcd'),tyreDate:val('v-tyd'),tyreOdo:num(val('v-tyo'))>0?num(val('v-tyo')):'',tyreKm:num(val('v-tyk'))>0?num(val('v-tyk')):'',batDate:val('v-bat')};
   body.u=nowMs();
   if(id==='new'){const nv=Object.assign({id:uid()},body);S.meta.vehicles.push(nv);S.meta.active=nv.id}
   else Object.assign(S.meta.vehicles.find(v=>v.id===id),body);
@@ -2288,7 +2365,7 @@ function checkBackup(j){
     if(v.fuel!=null&&typeof v.fuel!=='string')return 'Vehicle '+(i+1)+' has an invalid fuel type.';
     if(!blank(v.tank)&&!(fin(v.tank)&&v.tank>0&&v.tank<1000))return 'Vehicle '+(i+1)+' has an invalid tank size.';
     if(!blank(v.svcKm)&&!(fin(v.svcKm)&&v.svcKm>0))return 'Vehicle '+(i+1)+' has an invalid service interval.';
-    for(const f of ['insDate','pucDate','svcDate'])if(!blank(v[f])&&!isD(v[f]))return 'Vehicle '+(i+1)+' has an invalid '+({insDate:'insurance',pucDate:'PUC',svcDate:'service'})[f]+' date.';
+    for(const f of ['insDate','pucDate','svcDate','tyreDate','batDate'])if(!blank(v[f])&&!isD(v[f]))return 'Vehicle '+(i+1)+' has an invalid '+({insDate:'insurance',pucDate:'PUC',svcDate:'service',tyreDate:'tyre',batDate:'battery'})[f]+' date.';
     if(v.tagBal!=null&&(typeof v.tagBal!=='object'||!fin(v.tagBal.amt)||!isD(v.tagBal.date)))return 'Vehicle '+(i+1)+' has an invalid FASTag balance.';
     vids.add(v.id)}
   const base=(x,w,i)=>{
@@ -2388,6 +2465,7 @@ document.addEventListener('click',function(ev){
       else{S.expenses=S.expenses.filter(x=>x.id!==id);tomb(id);touch('fuel_expenses','fuel_meta')}
       armed=null;closeSheet();render();toast('Deleted');break;
     case 'logf':logFilter=t.dataset.f;logLimit=100;render();break;
+    case 'st-go':logStation=t.dataset.s;logFilter='all';logQ='';logMonth='';logLimit=100;tab='log';swapNext=true;render();window.scrollTo(0,0);break;
     case 'logst':logStation=logStation===t.dataset.s?'':t.dataset.s;logLimit=100;render();break;
     case 'log-clear':logQ='';logMonth='';logStation='';logLimit=100;render();break;
     case 'plan-trip':{document.documentElement.style.setProperty('--dir',-1);tab='overview';swapNext=true;render();window.scrollTo(0,0);const d=document.querySelector('details.trip');if(d){d.open=true;setTimeout(()=>d.scrollIntoView({behavior:'smooth',block:'center'}),380)}break}
