@@ -223,6 +223,17 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 }
 @keyframes carDraw{from{stroke-dashoffset:1;opacity:0}to{stroke-dashoffset:0}}
 /* crisp pass */
+@media (max-width:360px){.cluster .cl-stats b{font-size:14.5px}.cluster .cl-stats b *{font-size:9px}.cluster .cl-stats span{font-size:9.5px;letter-spacing:.02em}}
+.wr-ban{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;cursor:pointer;background:linear-gradient(120deg,var(--acc-wash),var(--surface));border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);color:var(--ink);font:inherit;min-height:64px}
+.wr-ban small{display:block;font-size:12px;color:var(--acc);font-weight:600;letter-spacing:.06em;text-transform:uppercase}.wr-ban b{font-size:19px}.wr-go{font-size:24px;color:var(--acc)}
+.alert-c{border:1px solid color-mix(in srgb,var(--soon) 45%,transparent);background:var(--soon-bg)}.alert-c b{color:var(--soon)}.alert-c p{margin:4px 0 0;font-size:13.5px;color:var(--ink)}
+.fill-r{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 10px;padding-top:14px;padding-bottom:14px}.fill-r span{font-size:12px;color:var(--ink2);font-weight:500;text-transform:uppercase;letter-spacing:.05em}.fill-r b{grid-row:2;font-size:17px}.fill-r small{grid-row:2;color:var(--ink2);font-size:12.5px;text-align:right}.fill-r.soon b{color:var(--soon)}
+.bud-bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:12px}.bud-bar i{display:block;height:100%;border-radius:6px;background:var(--acc)}.bud-bar.soon i{background:var(--soon)}.bud-bar.bad i{background:var(--bad)}.bud-t{margin:10px 0 0}
+.presets{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin-bottom:4px;scrollbar-width:none}.chipb{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.chipb small{color:var(--ink2);font-weight:500}
+.wr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none;margin:0 -2px}.wr::-webkit-scrollbar{display:none}
+.wr-s{flex:0 0 100%;scroll-snap-align:center;min-height:300px;border-radius:22px;padding:28px 22px;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(120% 80% at 85% 0%,color-mix(in srgb,var(--acc) 26%,transparent),transparent 65%),#050605;border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);box-sizing:border-box}
+.wr-k{margin:0;color:var(--acc);font-weight:600;font-size:14px;letter-spacing:.04em}.wr-big{margin:10px 0 0;font-size:clamp(40px,13vw,60px);font-weight:700;line-height:1.05;color:#fff;overflow-wrap:anywhere}.wr-big small{font-size:.38em;color:var(--ink2);font-weight:600}.wr-sub{margin:12px 0 0;color:var(--ink2);font-size:14.5px;line-height:1.45}
+
 .life{padding-top:14px;padding-bottom:14px}.life-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.life-h h2{margin:0}
 .life-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.life-g span{display:block;font-size:12px;color:var(--ink2);font-weight:500}.life-g b{font-size:19px;white-space:nowrap}.life-g small{font-size:12px;color:var(--ink2);font-weight:500}
 .stn{margin-top:8px}.stn .end b small{display:inline;font-size:12px;color:var(--ink2);font-weight:500}.stn .end>small{display:block;font-size:12px;color:var(--ink2);font-weight:500}.tagc{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:6px;background:var(--acc-wash);color:var(--acc);margin-left:4px;vertical-align:2px}
@@ -845,6 +856,43 @@ function stationStats(rows){
   return Object.values(m).map(o=>({name:o.name,n:o.n,litres:r2(o.litres),spend:r2(o.spend),last:o.last,
     avgPpl:o.litres>0?o.spend/o.litres:null,kmpl:o.km.length?r2(sum(o.km,x=>x)/o.km.length):null}))
     .sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));
+}
+function budgetInfo(spent,budget,today){
+  if(!(budget>0))return null;
+  const y=+today.slice(0,4),m=+today.slice(5,7),d=+today.slice(8,10),dim=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const pace=spent/d*dim;
+  return {spent,budget,left:budget-spent,pct:spent/budget,pace,overPace:pace>budget,over:spent>budget,daysLeft:dim-d+1};
+}
+// Warn when the latest full-tank mileage is well below the average of the earlier ones.
+function mileageAlert(rows){
+  const v=rows.filter(r=>r.kmpl!=null);if(v.length<4)return null;
+  const last=v[v.length-1],prev=v.slice(0,-1);
+  const avg=sum(prev,r=>r.dist)/sum(prev,r=>r.segL);
+  const pct=Math.round((1-last.kmpl/avg)*100);
+  return pct>=15?{kmpl:last.kmpl,avg,pct,date:last.date}:null;
+}
+// When to fill up next: assumes the last fill-up was a full tank, refuel at about 1/8 tank left.
+function fillReminder(v,rows,lastOdo,kpd,today,avgKmpl){
+  if(!rows.length||!(v.tank>0)||!(avgKmpl>0))return null;
+  const lf=rows[rows.length-1];if(!lf.full)return null;
+  const driven=Math.max(0,(lastOdo!=null?lastOdo:lf.odo)-lf.odo);
+  const left=Math.round(v.tank*avgKmpl*0.875-driven);
+  const o={leftKm:Math.max(0,left),state:left<=60?'soon':'ok',date:null};
+  if(left>0&&kpd>0)o.date=isoPlusDays(today,left/kpd);
+  return o;
+}
+function wrappedData(rows,exps,trips,year){
+  const ex=exps.filter(e=>!isCredit(e));
+  const w=yearSummary(rows,ex,year);
+  const fy=rows.filter(r=>r.date.slice(0,4)===year);
+  const v=fy.filter(r=>r.kmpl!=null);
+  w.best=v.length?v.reduce((m,r)=>r.kmpl>m.kmpl?r:m):null;
+  const st=stationStats(fy);w.station=st.length?st[0]:null;
+  const ty=(trips||[]).filter(x=>String(x.start||'').slice(0,4)===year);
+  w.trip=ty.length?ty.reduce((m,x)=>(x.km||0)>(m.km||0)?x:m):null;
+  w.trips=ty.length;w.tripKm=sum(ty,x=>x.km||0);
+  w.allCpk=w.distance>0?w.total/w.distance:null;
+  return w;
 }
 function upcoming(v,lastOdo,today,kpd){
   const out=[],t=dayNum(today);
@@ -1500,6 +1548,7 @@ function viewOverview(){
   }
   let h='<div class="stack">';
   h+=cluster(v,s,rows);
+  h+=proCards(v,s,rows);
   h+=lifeCard(rows,exps);
   // stats
   const mk=x=>'<div class="stat"><div class="label">'+x[0]+'</div><div class="v">'+x[1]+(x[2]?'<small>'+x[2]+'</small>':'')+'</div></div>';
@@ -1531,6 +1580,75 @@ function viewOverview(){
        '<button class="btn sm ghost" data-act="tab" data-tab="log" type="button" style="margin-top:6px">See full log</button></div>';
   }
   return h+'</div>';
+}
+function proCards(v,s,rows){
+  let h='';const today=todayIso();
+  // wrapped banner: December and January
+  const mo=+today.slice(5,7),wy=mo===1?String(+today.slice(0,4)-1):today.slice(0,4);
+  if((mo===12||mo===1)&&rows.filter(r=>r.date.slice(0,4)===wy).length>=3)
+    h+='<button class="card wr-ban" type="button" data-act="wrapped" data-y="'+wy+'"><span><small>Year in review</small><b>Your '+wy+' Wrapped</b></span><span class="wr-go" aria-hidden="true">→</span></button>';
+  const al=mileageAlert(rows);
+  if(al&&dayNum(today)-dayNum(al.date)<=45)
+    h+='<div class="card alert-c" role="note"><b>Mileage dropped '+al.pct+'%</b><p>Your last full tank gave '+fmtN(al.kmpl,1)+' km/l against your usual '+fmtN(al.avg,1)+'. If it wasn\'t heavy traffic or AC use, check the tyre pressure and air filter.</p></div>';
+  const fr=fillReminder(v,rows,s.lastOdo,kmPerDay(readingsAll()),today,s.avgKmpl);
+  if(fr)h+='<div class="card fill-r'+(fr.state==='soon'?' soon':'')+'"><span>Next fill-up</span><b>'+(fr.state==='soon'?'Fill up soon':fr.date?'Around '+fmtDate(fr.date):'In about '+fmtN(fr.leftKm,0)+' km')+'</b><small>about '+fmtN(fr.leftKm,0)+' km left before reserve</small></div>';
+  const bi=budgetInfo(s.monthSpend,v.budget,today);
+  if(bi){
+    const st=bi.over?'bad':bi.overPace?'soon':'ok';
+    h+='<div class="card bud"><div class="vehline"><h2>'+MON[mo-1]+' budget</h2><span class="chip">'+inr(bi.budget,0)+'</span></div>'+
+      '<div class="bud-bar '+st+'" role="img" aria-label="'+Math.round(bi.pct*100)+'% of budget used"><i style="width:'+Math.min(100,Math.round(bi.pct*100))+'%"></i></div>'+
+      '<p class="bud-t"><b>'+(bi.over?inr(-bi.left,0)+' over budget':inr(bi.left,0)+' left')+'</b> · '+bi.daysLeft+' day'+(bi.daysLeft===1?'':'s')+' to go</p>'+
+      '<p class="sub" style="margin:2px 0 0">'+(bi.over?'You\'ve spent '+inr(bi.spent,0)+' so far this month.':'At this pace you\'ll spend about '+inr(Math.round(bi.pace),0)+' this month.')+'</p></div>';
+  }
+  return h;
+}
+const PRESETS=[{l:'Toll',cat:'Toll / FASTag',note:'FASTag · ',cr:false},{l:'Parking',cat:'Parking',note:'',cr:false},{l:'Wash',cat:'Wash',note:'',cr:false},{l:'FASTag recharge',cat:'Toll / FASTag',note:'FASTag recharge',cr:true}];
+function presetAmt(p){const e=ve().filter(x=>x.cat===p.cat&&isCredit(x)===p.cr).sort((a,b)=>b.date.localeCompare(a.date))[0];return e?e.amount:''}
+function presetRow(){return '<div class="presets" role="group" aria-label="Quick add">'+PRESETS.map((p,i)=>{const a=presetAmt(p);return '<button type="button" class="chipb" data-act="preset" data-i="'+i+'">'+esc(p.l)+(a!==''?' <small>'+inr(a,0)+'</small>':'')+'</button>'}).join('')+'</div>'}
+function applyPreset(i){
+  const p=PRESETS[i];if(!p)return;const a=presetAmt(p);
+  const c=$('#e-cat');if(c){c.value=p.cat;c.dispatchEvent(new Event('change',{bubbles:true}))}
+  if(a!==''&&$('#e-amount'))$('#e-amount').value=a;
+  if($('#e-note'))$('#e-note').value=p.note;
+  if($('#e-credit'))$('#e-credit').checked=p.cr;
+  const f=$('#e-amount');if(f){f.focus();f.select&&f.select()}
+}
+function openWrapped(y){
+  const v=veh(),w=wrappedData(computeFills(vf()),ve(),S.trips.filter(x=>x.veh===v.id),y);
+  const sl=[];
+  const S1=(k,big,u,sub)=>sl.push('<section class="wr-s"><p class="wr-k">'+k+'</p><p class="wr-big num">'+big+(u?'<small>'+u+'</small>':'')+'</p>'+(sub?'<p class="wr-sub">'+sub+'</p>':'')+'</section>');
+  S1('Your '+esc(y)+' with the '+esc(v.name),fmtN(w.distance,0),' km',w.fills+' fill-ups · '+fmtN(w.litres,0)+' litres of fuel');
+  S1('You spent',inr(w.total,0),'',inr(w.fuel,0)+' on fuel and '+inr(w.other,0)+' on everything else');
+  if(w.best)S1('Your best tank',fmtN(w.best.kmpl,1),' km/l',fmtDate(w.best.date)+(w.best.station?' at '+esc(w.best.station):'')+(w.avgKmpl?' · your average was '+fmtN(w.avgKmpl,1):''));
+  if(w.station)S1('Your go-to pump',esc(w.station.name),'',w.station.n+' visits'+(w.station.avgPpl?' · '+inr(w.station.avgPpl,2)+'/L on average':''));
+  if(w.trip)S1('Your longest trip',fmtN(w.trip.km,0),' km',esc(w.trip.name||'Trip')+(w.trips>1?' · '+w.trips+' trips, '+fmtN(w.tripKm,0)+' km in all':''));
+  if(w.allCpk)S1('Every kilometre cost you',inr(w.allCpk,2),'','fuel, tolls, insurance and the rest'+(w.topMonth?' · costliest month: '+MON[+w.topMonth.ym.slice(5,7)-1]:''));
+  wrapCache={w,y,name:v.name};
+  openSheet('<div class="sheet-h"><h2>'+esc(y)+' Wrapped</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<div class="wr" tabindex="0" aria-label="Year in review, swipe for more">'+sl.join('')+'</div>'+
+    '<p class="hint" style="text-align:center;margin:8px 0 12px">Swipe for more · '+sl.length+' cards</p>'+
+    '<button class="btn pri" data-act="wrap-share" type="button">Share as image</button>');
+}
+let wrapCache=null;
+async function shareWrapped(){
+  if(!wrapCache)return;const {w,y,name}=wrapCache;
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+  const cs=getComputedStyle(document.documentElement),acc=(cs.getPropertyValue('--acc')||'#93c47b').trim();
+  x.fillStyle='#000';x.fillRect(0,0,1080,1350);
+  const g=x.createRadialGradient(900,120,10,900,120,700);g.addColorStop(0,acc+'55');g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(0,0,1080,1350);
+  const F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+  x.fillStyle=acc;x.font='600 40px '+F;x.fillText('TANKBOOK · '+y+' WRAPPED',80,130);
+  x.fillStyle='#fff';x.font='700 76px '+F;x.fillText(name,80,225);
+  const items=[['Distance',fmtN(w.distance,0)+' km'],['Spent',inr(w.total,0)],['Fill-ups',String(w.fills)],['Best tank',w.best?fmtN(w.best.kmpl,1)+' km/l':'—'],['Average',w.avgKmpl?fmtN(w.avgKmpl,1)+' km/l':'—'],['Go-to pump',w.station?w.station.name:'—'],(w.trip?['Longest trip',fmtN(w.trip.km,0)+' km']:['Fuel bought',fmtN(w.litres,0)+' L']),['Cost per km',w.allCpk?inr(w.allCpk,2):'—']];
+  items.forEach((it,i)=>{const col=i%2,row=Math.floor(i/2),X=80+col*480,Y=380+row*230;
+    x.fillStyle='#9aa093';x.font='500 34px '+F;x.fillText(it[0],X,Y);
+    x.fillStyle='#fff';x.font='700 '+(it[1].length>11?46:62)+'px '+F;x.fillText(it[1].length>18?it[1].slice(0,17)+'…':it[1],X,Y+72)});
+  x.fillStyle='#6f756a';x.font='500 30px '+F;x.fillText('Made with Tankbook',80,1270);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob){toast('Could not make the image.');return}
+  const file=new File([blob],'Tankbook-'+y+'-Wrapped.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:y+' Wrapped'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  toast('Image saved');
 }
 function lifeCard(rows,exps){
   const rd=readingsAll();if(rd.length<2)return '';
@@ -1794,7 +1912,7 @@ function viewTrends(){
       ['Average fuel price',ys.avgPpl!=null?inr(ys.avgPpl,2):'—','/L'],
       ['Costliest month',ys.topMonth?MON[+ys.topMonth.ym.slice(5,7)-1]:'—',ys.topMonth?inr(ys.topMonth.amt,0):'']
     ].map(x=>'<div class="stat"><div class="label">'+x[0]+'</div><div class="v">'+x[1]+(x[2]?'<small>'+x[2]+'</small>':'')+'</div></div>').join('')+'</div>'+
-    (window.TB_WEB?'<button class="btn" data-act="print-year" type="button" style="margin-top:10px;width:100%">Report card for '+esc(yearSel)+' (PDF)</button>':'')+'</div>';
+    '<button class="btn" data-act="wrapped" data-y="'+esc(yearSel)+'" type="button" style="margin-top:10px;width:100%">'+esc(yearSel)+' Wrapped</button>'+(window.TB_WEB?'<button class="btn" data-act="print-year" type="button" style="margin-top:8px;width:100%">Report card for '+esc(yearSel)+' (PDF)</button>':'')+'</div>';
   // fuel grade
   const gs=gradeStats(rows);
   h+='<div class="card"><h2>By fuel grade</h2>';
@@ -2192,7 +2310,7 @@ function fillForm(f){
 }
 function expForm(e){
   const d=e||{date:todayIso(),cat:addCat||'Service',amount:'',odo:'',note:addCat==='Toll / FASTag'?(addCredit?'FASTag recharge':'FASTag · '):'',kind:addCredit?'credit':''};
-  return '<div class="two">'+fld('Date','e-date',d.date,'type="date"')+
+  return (e?'':presetRow())+'<div class="two">'+fld('Date','e-date',d.date,'type="date"')+
     '<label class="fld"><span>Type</span><select id="e-cat">'+CATS.map(c=>'<option'+(c===d.cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label></div>'+
     '<div class="two">'+fld('Amount ₹','e-amount',d.amount,'inputmode="decimal" placeholder="0"')+fld('Odometer (optional)','e-odo',d.odo,'inputmode="decimal"')+'</div>'+
     sw('e-credit','Money in','Recharge or refund. Added to the log but not counted as spending.',d.kind==='credit')+
@@ -2285,6 +2403,7 @@ function openVeh(id){
     '<div class="sec-title" style="margin-top:6px">Tyres and battery</div>'+
     '<div class="two">'+fld('Tyres changed on','v-tyd',v.tyreDate||'','type="date"')+fld('Tyres changed at (km)','v-tyo',v.tyreOdo||'','inputmode="numeric" placeholder="optional"')+'</div>'+
     '<div class="two">'+fld('Tyre life (km)','v-tyk',v.tyreKm||'','inputmode="numeric" placeholder="40000"')+fld('Battery fitted on','v-bat',v.batDate||'','type="date"')+'</div>'+
+    fld('Monthly budget ₹ (optional)','v-bud',v.budget||'','inputmode="numeric" placeholder="e.g. 12000"')+
     '<p class="hint" style="margin:-2px 0 8px">Tyres are flagged at their km limit or at 5 years old, the battery at 3 years.</p>'+
     '<p class="err" id="f-err" role="alert"></p>'+
     '<button class="btn pri" data-act="save-veh" data-id="'+esc(id)+'" type="button">Save</button>'+
@@ -2293,7 +2412,7 @@ function openVeh(id){
 function saveVeh(id){
   const name=val('v-name');
   if(!name)return showErr('Give the vehicle a name.');
-  const body={name,fuel:val('v-fuel'),tank:num(val('v-tank'))>0?num(val('v-tank')):'',insDate:val('v-ins'),pucDate:val('v-puc'),svcKm:num(val('v-svck'))>0?num(val('v-svck')):'',svcDate:val('v-svcd'),tyreDate:val('v-tyd'),tyreOdo:num(val('v-tyo'))>0?num(val('v-tyo')):'',tyreKm:num(val('v-tyk'))>0?num(val('v-tyk')):'',batDate:val('v-bat')};
+  const body={name,fuel:val('v-fuel'),tank:num(val('v-tank'))>0?num(val('v-tank')):'',insDate:val('v-ins'),pucDate:val('v-puc'),svcKm:num(val('v-svck'))>0?num(val('v-svck')):'',svcDate:val('v-svcd'),tyreDate:val('v-tyd'),tyreOdo:num(val('v-tyo'))>0?num(val('v-tyo')):'',tyreKm:num(val('v-tyk'))>0?num(val('v-tyk')):'',batDate:val('v-bat'),budget:num(val('v-bud'))>0?num(val('v-bud')):''};
   body.u=nowMs();
   if(id==='new'){const nv=Object.assign({id:uid()},body);S.meta.vehicles.push(nv);S.meta.active=nv.id}
   else Object.assign(S.meta.vehicles.find(v=>v.id===id),body);
@@ -2465,6 +2584,9 @@ document.addEventListener('click',function(ev){
       else{S.expenses=S.expenses.filter(x=>x.id!==id);tomb(id);touch('fuel_expenses','fuel_meta')}
       armed=null;closeSheet();render();toast('Deleted');break;
     case 'logf':logFilter=t.dataset.f;logLimit=100;render();break;
+    case 'wrapped':openWrapped(t.dataset.y);break;
+    case 'wrap-share':shareWrapped();break;
+    case 'preset':applyPreset(+t.dataset.i);break;
     case 'st-go':logStation=t.dataset.s;logFilter='all';logQ='';logMonth='';logLimit=100;tab='log';swapNext=true;render();window.scrollTo(0,0);break;
     case 'logst':logStation=logStation===t.dataset.s?'':t.dataset.s;logLimit=100;render();break;
     case 'log-clear':logQ='';logMonth='';logStation='';logLimit=100;render();break;
