@@ -484,8 +484,14 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .tc-s b{font-family:var(--font-display);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .tc-n{margin-top:8px;font-size:12px;color:var(--ink2)}
 /* trips: road trips carry the shape of the road; everyday drives stay plain */
+.thero{padding:6px 4px 0}
+.thero b{display:block;font-family:var(--font-display);font-size:46px;font-weight:400;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
+.thero b small{font-size:22px;color:var(--ink2);letter-spacing:0;margin-left:6px}
+.thero span{display:block;margin-top:6px;font-size:14px;color:var(--ink2)}
+.thero svg{display:block;width:100%;height:auto;max-height:340px;margin:20px 0 6px;overflow:visible}
+.thero path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.thero path.h{stroke-width:10;opacity:.1}
 .tbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px}
-.tbar p{margin:0;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .tbar div{display:flex;gap:20px}
 :root:root:root .tbar button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink2);font:500 15px/1 var(--font-body)}
 :root:root:root .tbar button[aria-pressed="true"]{background:none!important;color:var(--ink)!important}
@@ -2294,6 +2300,25 @@ function routeArt(route){
   return '<svg viewBox="-6 -6 '+(w+12)+' '+(h+12)+'" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M'+p.map(q=>q.join(' ')).join('L')+'"/>'+
     [['var(--bg)',12],['var(--ink)',7]].map(c=>'<path d="M'+far.join(' ')+'h.01" style="stroke:'+c[0]+';stroke-width:'+c[1]+'"/>').join('')+'</svg>';
 }
+// Every road trip on one picture, north up and to the same scale, each starting from the centre.
+function roadsArt(trips){
+  const L=[];
+  trips.forEach(t=>{
+    if(!/^\d+,\d+( \d+,\d+)+$/.test(t.route||''))return;
+    const p=t.route.split(' ').map(q=>q.split(',').map(Number)),a=p[0];let len=0;
+    for(let i=1;i<p.length;i++)len+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
+    if(!(len>0))return;
+    const k=t.km/len;L.push(p.map(q=>[(q[0]-a[0])*k,(q[1]-a[1])*k]));      // km from the start
+  });
+  if(L.length<2)return '';
+  const all=[].concat.apply([],L),mn=i=>Math.min.apply(null,all.map(q=>q[i])),mx=i=>Math.max.apply(null,all.map(q=>q[i])),f=n=>n.toFixed(1);
+  const x=mn(0),y=mn(1),w=mx(0)-x,h=mx(1)-y,R=Math.max.apply(null,all.map(q=>Math.hypot(q[0],q[1]))),pad=R*.03;
+  const far=l=>l.reduce((m,q)=>Math.hypot(q[0],q[1])>Math.hypot(m[0],m[1])?q:m),ds=L.map(l=>'M'+l.map(q=>f(q[0])+' '+f(q[1])).join('L'));
+  const dot=(q,c,n)=>'<path d="M'+f(q[0])+' '+f(q[1])+'h.01" style="stroke:'+c+';stroke-width:'+n+'"/>';
+  return '<svg viewBox="'+[x-pad,y-pad,w+2*pad,h+2*pad].map(f).join(' ')+'" role="img" aria-label="The routes of '+L.length+' road trips"><defs><radialGradient id="roads" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="'+f(R*.8)+'"><stop offset="0" stop-color="var(--g1,var(--acc))" stop-opacity=".45"/><stop offset=".45" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--g2,var(--acc))"/></radialGradient></defs>'+
+    ds.map(d=>'<path class="h" d="'+d+'" stroke="url(#roads)"/>').join('')+ds.map(d=>'<path d="'+d+'" stroke="url(#roads)"/>').join('')+
+    L.map(l=>dot(far(l),'var(--bg)',12)+dot(far(l),'var(--ink)',6)).join('')+dot([0,0],'var(--bg)',12)+dot([0,0],'var(--ink2)',5)+'</svg>';
+}
 function roadCard(t){
   const art=routeArt(t.route);
   return '<button class="tpic'+(art?'':' plain')+'" type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"><span><b>'+esc(t.name.replace(/\s+trip$/i,''))+'</b><span>'+tripWhen(t)+', '+fmtN(t.km,0)+' km</span></span>'+art+'</button>';
@@ -2334,7 +2359,8 @@ function viewJourney(){
   }
   const tk=sum(trips,t=>t.km);
   
-  if(trips.length>1)h+='<div class="tbar"><div role="group" aria-label="Sort trips">'+[['month','By month'],['long','Longest']].map(x=>'<button type="button" data-act="trip-sort" data-s="'+x[0]+'" aria-pressed="'+(tripSort===x[0])+'">'+x[1]+'</button>').join('')+'</div><p>'+trips.length+' trips, '+fmtN(tk,0)+' km</p></div>';
+  if(trips.length)h+='<div class="thero"><b>'+fmtN(tk,0)+'<small>km</small></b><span>'+trips.length+' trip'+(trips.length===1?'':'s')+' since '+MONTHS_FULL[+trips[trips.length-1].start.slice(5,7)-1]+' '+trips[trips.length-1].start.slice(0,4)+'</span>'+roadsArt(trips)+'</div>';
+  if(trips.length>1)h+='<div class="tbar"><div role="group" aria-label="Sort trips">'+[['month','By month'],['long','Longest']].map(x=>'<button type="button" data-act="trip-sort" data-s="'+x[0]+'" aria-pressed="'+(tripSort===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   h+=(trips.length?tripList(trips):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
     '<div class="todo"><button data-act="add-trip" type="button">Add a trip</button><button data-act="plan-trip" type="button">Plan next trip</button></div>';
   h+='<details class="tnear" data-mon="odo"'+(tripOpen.odo?' open':'')+'><summary><span>Odometer'+(rd.length?', '+fmtN(rd[rd.length-1].odo,0)+' km':'')+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="stack" style="padding-top:8px">'+od+'<div class="sec-title">Odometer readings'+(odos.length?' · '+odos.length:'')+'</div>';
