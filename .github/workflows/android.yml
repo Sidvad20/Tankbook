@@ -44,14 +44,17 @@ jobs:
       - name: Test and build
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
       - name: Name the APK
         run: |
           cp app/build/outputs/apk/release/app-release.apk Tankbook.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs Tankbook.apk
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" .
 
       - uses: actions/upload-artifact@v4
         with:
           name: Tankbook-apk
-          path: android/Tankbook.apk
+          path: |
+            android/Tankbook.apk
+            android/apksigner.jar
