@@ -2340,8 +2340,8 @@ function drivesCard(list,s){
 }
 function carLive(c){
   if(!c)return '';
-  if(!c.paired)return '<div class="ht"><b>Car adapter</b><small>Plug in a Bluetooth OBD adapter and your drives log themselves.</small></div><button class="btn pri" data-act="car-find" type="button" style="width:100%;margin-top:12px">Find adapter</button>';
-  const l=c.live||{},driving=c.phase==='driving';
+  if(!c.paired)return '<div class="health" style="padding:0"><div class="ht"><b>Car adapter</b><small>Plug in a Bluetooth OBD adapter and your drives log themselves.</small></div></div><button class="btn pri" data-act="car-find" type="button" style="width:100%;margin-top:12px">Find adapter</button>';
+  const l=c.on&&c.live||{},driving=c.on&&c.phase==='driving';
   const text=!c.on?'Logging is off':!c.perm?'Needs Bluetooth permission':!c.radio?'Bluetooth is off':driving?(c.trip?'Logging this drive':'Connected to the car'):c.phase==='connected'?'Connected, car is off':'Waiting for the car';
   const cell=(k,v,u)=>'<div><small>'+k+'</small><b>'+v+(u?' <small style="display:inline">'+u+'</small>':'')+'</b></div>';
   const cells=[];
@@ -2352,8 +2352,8 @@ function carLive(c){
     if(l.cool!=null)cells.push(cell('Coolant',fmtN(l.cool,0),'°C'));
   }
   if(l.volts!=null)cells.push(cell('Battery',fmtN(l.volts,1),'V'));
-  if(c.trip)cells.push(cell('This drive',fmtN(c.trip.km,1),'km'));
-  return '<div class="health '+(driving||c.phase==='connected'?'ok':'warn')+'"><span class="hd" aria-hidden="true"></span><div class="ht"><b>'+esc(c.name)+'</b><small>'+text+'</small></div>'+
+  if(driving&&c.trip)cells.push(cell('This drive',fmtN(c.trip.km,1),'km'));
+  return '<div class="health '+(driving||c.on&&c.phase==='connected'?'ok':'warn')+'"><span class="hd" aria-hidden="true"></span><div class="ht"><b>'+esc(c.name)+'</b><small>'+text+'</small></div>'+
     (c.on&&!driving&&c.phase!=='connected'?'<button class="btn sm" data-act="car-now" type="button">'+(!c.perm?'Allow':!c.radio?'Turn on':'Connect')+'</button>':'')+'</div>'+
     (cells.length?'<div class="tc-s" style="grid-template-columns:repeat('+Math.min(3,cells.length)+',1fr);row-gap:12px;margin-top:14px">'+cells.join('')+'</div>':'');
 }

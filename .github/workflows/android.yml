@@ -2,7 +2,7 @@ name: Tankbook Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, android-app]
     paths: ['android/**', 'index.html', 'gdrive.js', 'manifest.webmanifest', '*.png', 'ocr/**', '.github/workflows/android.yml']
   pull_request:
     paths: ['android/**', 'index.html', 'gdrive.js', 'manifest.webmanifest', '*.png', 'ocr/**', '.github/workflows/android.yml']
