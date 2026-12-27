@@ -86,6 +86,8 @@
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){emit();if(isDue())schedule()}});
   function inner(){
     var h='';
+    // Google doesn't allow its sign-in page inside an app like this one; the GitHub copy keeps the phones in step.
+    if(window.Android)return '<div class="ht"><b>Google Drive</b><small>Not available in the Android app. Connect the GitHub copy below to share entries with your other phone.</small></div>';
     if(!st.email){
       h+='<div class="ht"><b>Google Drive</b><small>Your main copy. Tankbook only sees its own hidden folder, never your other files.</small></div><button class="btn pri'+(busy==='connect'?' busy':'')+'" data-gd="connect" type="button" style="width:100%;margin-top:12px"'+(busy?' disabled':'')+'>'+(busy==='connect'?'Signing in…':'Sign in with Google')+'</button>';
     }else{

@@ -800,7 +800,7 @@ details>summary{min-height:44px;display:flex;align-items:center}
     get:async function(o){var f=await load(!!(o&&o.fresh)),d=f.docs[name];return{exists:!!d,data:function(){return d}}},
     set:function(body){return put(name,body)}
   }}}}};
-  var dl={save:async function(o){var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
+  var dl={save:async function(o){if(window.Android&&Android.save){Android.save(o.filename,o.data);return}var b=new Blob([o.data],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}};
   window.claude={use:async function(n){if(n==='downloads')return dl;if(cfg&&n==='db')return db;if(cfg&&n==='user')return{id:async function(){return 'me'}};return null}};
   window.TB_WEB=true;
   function xe(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -829,7 +829,7 @@ details>summary{min-height:44px;display:flex;align-items:center}
     m.textContent='Checking…';cfg={repo:repo,token:tok};cache=null;
     try{await load(true);localStorage.setItem(KEY,JSON.stringify(cfg));location.reload()}catch(x){cfg=null;m.textContent=x.message||'Could not connect.'}
   });
-  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
+  if(!window.Android&&'serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
     var hadSW=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(!hadSW)return;
@@ -1713,7 +1713,7 @@ function applyPreset(i){
   const f=$('#e-amount');if(f){f.focus();f.select&&f.select()}
 }
 function openWrapped(y){
-  const v=veh(),w=wrappedData(computeFills(vf()),ve(),S.trips.filter(x=>x.veh===v.id),y);
+  const v=veh(),w=wrappedData(computeFills(vf()),ve(),S.trips.filter(x=>x.veh===v.id&&x.src!=='obd'),y);
   const sl=[];
   const S1=(k,big,u,sub)=>sl.push('<section class="wr-s"><p class="wr-k">'+k+'</p><p class="wr-big num">'+big+(u?'<small>'+u+'</small>':'')+'</p>'+(sub?'<p class="wr-sub">'+sub+'</p>':'')+'</section>');
   S1('Your '+esc(y)+' with the '+esc(v.name),fmtN(w.distance,0),' km',w.fills+' fill-ups · '+fmtN(w.litres,0)+' litres of fuel');
@@ -2160,7 +2160,7 @@ function reportYearHtml(){
   const mk=Object.keys(mon).sort(),mx=Math.max.apply(null,mk.map(k=>mon[k]).concat([1]));
   const valid=rows.filter(r=>r.kmpl!=null),best=valid.slice().sort((a,b)=>b.kmpl-a.kmpl)[0],worst=valid.slice().sort((a,b)=>a.kmpl-b.kmpl)[0];
   const priced=rows.filter(r=>r.ppl>0),cheap=priced.slice().sort((a,b)=>a.ppl-b.ppl)[0],dear=priced.slice().sort((a,b)=>b.ppl-a.ppl)[0];
-  const trips=S.trips.filter(t=>t.veh===v.id&&t.start.slice(0,4)===y);
+  const trips=S.trips.filter(t=>t.veh===v.id&&t.src!=='obd'&&t.start.slice(0,4)===y);
   const tr=a=>'<tr>'+a.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
   return '<h1>'+esc(v.name)+' · '+y+' report card</h1><p class="rsub">Tankbook · '+fmtDate(todayIso())+'</p>'+
     '<div class="rk">'+kc('Total spent',inr(ys.total,0))+kc('Distance',fmtN(ys.distance,0)+' km')+kc('Average mileage',ys.avgKmpl!=null?fmtN(ys.avgKmpl,1)+' km/l':'n/a')+
@@ -2191,7 +2191,7 @@ function reportHtml(period){
 function printReport(period){
   let r=$('#printroot');if(!r){r=document.createElement('div');r.id='printroot';document.body.appendChild(r)}
   r.innerHTML=reportHtml(period);
-  setTimeout(()=>{try{window.print()}catch(e){toast('Printing is not available here')}},60);
+  setTimeout(()=>{if(CAR){CAR.print();return}try{window.print()}catch(e){toast('Printing is not available here')}},60);
 }
 /* ---------- odometer and trips ---------- */
 function readingsAll(){
@@ -2224,8 +2224,7 @@ function yearKm(rd){
 }
 function tripSum(t,s,tollList){
   const end=t.end||t.start;
-  // Imported drives can share a day, so a day's tolls are not counted against each one.
-  const tolls=t.src==='obd'?0:sum(tollList.filter(e=>e.date>=t.start&&e.date<=end),e=>e.amount);
+  const tolls=sum(tollList.filter(e=>e.date>=t.start&&e.date<=end),e=>e.amount);
   const fuel=(s.avgKmpl>0&&s.avgPpl>0)?t.km/s.avgKmpl*s.avgPpl:null;
   const total=(fuel||0)+tolls;
   return {fuel,tolls,total,ok:fuel!=null||tolls>0,perKm:t.km>0?total/t.km:null,each:t.people>1?total/t.people:null};
@@ -2251,9 +2250,10 @@ function tripRow(t,s,tollList){
     (t.note?'<div class="tc-n">'+esc(t.note)+'</div>':'')+'</button>';
 }
 function viewJourney(){
-  const v=veh(),rd=readingsAll(),trips=S.trips.filter(t=>t.veh===v.id).sort((a,b)=>b.start.localeCompare(a.start));
+  const v=veh(),rd=readingsAll(),mine=S.trips.filter(t=>t.veh===v.id).sort((a,b)=>b.start.localeCompare(a.start)||String(b.time||'').localeCompare(String(a.time||'')));
+  const trips=mine.filter(t=>t.src!=='obd'),drives=mine.filter(t=>t.src==='obd');
   const odos=S.odos.filter(o=>o.veh===v.id);
-  let h='<div class="stack">';
+  let h='<div class="stack">'+carCard();
   if(rd.length){
     const first=rd[0],last=rd[rd.length-1],span=last.odo-first.odo,yk=yearKm(rd),years=Object.keys(yk).sort();
     const mx=Math.max.apply(null,years.map(y=>yk[y]).concat([1]));
@@ -2269,7 +2269,8 @@ function viewJourney(){
   const ts=summarize(computeFills(vf()),vs(),todayIso()),tl=vs().filter(isToll);
   h+='<div class="sec-title">Trips'+(trips.length?' · '+trips.length+' · '+fmtN(tk,1)+' km':'')+'</div>'+
     (trips.length?trips.map(t=>tripRow(t,ts,tl)).join(''):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
-    '<div class="btns-row"><button class="btn pri" data-act="add-trip" type="button">Add a trip</button><button class="btn" data-act="plan-trip" type="button">Plan next trip</button></div><button class="btn" data-act="import-drv" type="button">Import drives from OBD2 Reader</button>';
+    '<div class="btns-row"><button class="btn pri" data-act="add-trip" type="button">Add a trip</button><button class="btn" data-act="plan-trip" type="button">Plan next trip</button></div>';
+  h+=drivesCard(drives,ts);
   h+='<div class="sec-title">Odometer readings'+(odos.length?' · '+odos.length:'')+'</div>';
   if(odos.length){
     h+='<div class="card" style="padding:4px 16px">';
@@ -2319,6 +2320,102 @@ function saveTrip(id){
   if(id){const t=S.trips.find(x=>x.id===id);if(t)Object.assign(t,body)}
   else S.trips.push(Object.assign({id:uid(),veh:veh().id},body));
   touch('fuel_journey');closeSheet();render();toast(id?'Changes saved':'Trip saved');
+}
+/* ---------- car adapter (Tankbook for Android): live readings, and drives that log themselves ---------- */
+const CAR=window.Android&&window.Android.car?window.Android:null;
+let drvAll=false,carHtml='',carFound=[];
+const carState=()=>{try{return JSON.parse(CAR.car())}catch(e){return null}};
+function driveRow(t,s){
+  const cost=t.fuel>0&&s.avgPpl>0?t.fuel*s.avgPpl:s.avgKmpl>0&&s.avgPpl>0?t.km/s.avgKmpl*s.avgPpl:null;
+  const bits=[t.note,t.fuel>0?'about '+fmtN(t.km/t.fuel,1)+' km/l':''].filter(Boolean).join(' · ');
+  return '<button class="row" type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"><span class="mid"><b>'+esc(fmtShort(t.start)+(t.time?' · '+t.time:''))+'</b><small>'+esc(bits||t.name)+'</small></span>'+
+    '<span class="end"><b>'+fmtN(t.km,1)+' km</b>'+(cost!=null?'<small>~'+inr(cost,0)+'</small>':'')+'</span></button>';
+}
+function drivesCard(list,s){
+  const n=list.length,shown=drvAll?list:list.slice(0,6);
+  return '<div class="sec-title">Drives'+(n?' · '+n+' · '+fmtN(sum(list,t=>t.km),0)+' km':'')+'</div>'+
+    (n?'<div class="card" style="padding:4px 16px">'+shown.map(t=>driveRow(t,s)).join('')+'</div>'+(n>6?'<button class="btn" data-act="drv-all" type="button">'+(drvAll?'Show fewer':'Show all '+n)+'</button>':''):
+      '<div class="card"><p class="sub" style="margin:0">'+(CAR?'Drives appear here after each trip with the adapter plugged in.':'Everyday drives from the car adapter or the OBD2 Reader app.')+'</p></div>')+
+    '<button class="btn" data-act="import-drv" type="button">Import drives from OBD2 Reader</button>';
+}
+function carLive(c){
+  if(!c)return '';
+  if(!c.paired)return '<div class="ht"><b>Car adapter</b><small>Plug in a Bluetooth OBD adapter and your drives log themselves.</small></div><button class="btn pri" data-act="car-find" type="button" style="width:100%;margin-top:12px">Find adapter</button>';
+  const l=c.live||{},driving=c.phase==='driving';
+  const text=!c.on?'Logging is off':!c.perm?'Needs Bluetooth permission':!c.radio?'Bluetooth is off':driving?(c.trip?'Logging this drive':'Connected to the car'):c.phase==='connected'?'Connected, car is off':'Waiting for the car';
+  const cell=(k,v,u)=>'<div><small>'+k+'</small><b>'+v+(u?' <small style="display:inline">'+u+'</small>':'')+'</b></div>';
+  const cells=[];
+  if(driving){
+    if(l.speed!=null)cells.push(cell('Speed',fmtN(l.speed,0),'km/h'));
+    if(l.rpm!=null)cells.push(cell('Engine',fmtN(l.rpm,0),'rpm'));
+    if(l.boost!=null)cells.push(cell('Boost',fmtN(l.boost,2),'bar'));
+    if(l.cool!=null)cells.push(cell('Coolant',fmtN(l.cool,0),'°C'));
+  }
+  if(l.volts!=null)cells.push(cell('Battery',fmtN(l.volts,1),'V'));
+  if(c.trip)cells.push(cell('This drive',fmtN(c.trip.km,1),'km'));
+  return '<div class="health '+(driving||c.phase==='connected'?'ok':'warn')+'"><span class="hd" aria-hidden="true"></span><div class="ht"><b>'+esc(c.name)+'</b><small>'+text+'</small></div>'+
+    (c.on&&!driving&&c.phase!=='connected'?'<button class="btn sm" data-act="car-now" type="button">'+(!c.perm?'Allow':!c.radio?'Turn on':'Connect')+'</button>':'')+'</div>'+
+    (cells.length?'<div class="tc-s" style="grid-template-columns:repeat('+Math.min(3,cells.length)+',1fr);row-gap:12px;margin-top:14px">'+cells.join('')+'</div>':'');
+}
+function carCard(){
+  if(!CAR)return '';
+  const c=carState();if(!c)return '';
+  carHtml=carLive(c);
+  let h='<div class="card" id="carcard"><div id="carlive">'+carHtml+'</div>';
+  if(c.paired)h+=(c.free||!c.on?'':'<p class="hint" style="margin:14px 0 8px">To log with the phone in your pocket, let Tankbook keep running.</p><button class="btn" data-act="car-free" type="button" style="width:100%">Allow in background</button>')+
+    '<details class="more-stats" style="margin-top:12px"><summary><span>Manage</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div>'+
+    sw('car-on','Log drives automatically','',c.on)+
+    '<label class="fld" style="margin:10px 0"><span>This adapter is in</span><select id="car-veh">'+S.meta.vehicles.map(v=>'<option value="'+esc(v.id)+'"'+(v.id===c.veh?' selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label>'+
+    '<div class="btns-row"><button class="btn sm" data-act="car-log" type="button">Save log</button><button class="btn sm" data-act="car-find" type="button">Change adapter</button><button class="btn sm danger" data-act="car-forget" type="button">Forget</button></div></div></details>';
+  return h+'</div>';
+}
+function openCarSearch(){
+  carFound=[];
+  openSheet('<div class="sheet-h"><h2>Find adapter</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<p class="hint">Plug the adapter in and turn the ignition on. It will log drives for '+esc(veh().name)+'.</p><div id="car-found" aria-live="polite"><p class="sub">Searching…</p></div>'+
+    '<p class="hint">Not listed? Close other OBD apps. Older adapters must first be paired in the phone\'s Bluetooth settings (PIN 1234 or 0000).</p>');
+  CAR.carSearch();
+}
+function paintSearch(c){
+  const el=$('#car-found');if(!el||!c)return;
+  const list=c.found||[];if(JSON.stringify(list)===JSON.stringify(carFound)&&(list.length||c.scanning))return;
+  carFound=list;
+  el.innerHTML=list.length?'<div class="card" style="padding:4px 16px">'+list.map((d,i)=>'<button class="row" type="button" data-act="car-pick" data-i="'+i+'"><span class="mid"><b>'+esc(d.name)+'</b><small>'+(d.likely?'Looks like an OBD adapter':d.ble?'Bluetooth device':'Paired device')+'</small></span></button>').join('')+'</div>':
+    '<p class="sub">'+(c.scanning?'Searching…':!c.perm?'Allow Nearby devices, then try again.':!c.radio?'Turn Bluetooth on, then try again.':'Nothing found.')+'</p>'+(c.scanning?'':'<button class="btn" data-act="car-find" type="button">Search again</button>');
+}
+// Moves finished drives from the Android side into Trips. They are only let go once Tankbook has them on disk.
+function takeDrives(){
+  if(!CAR||D.storage==='fail')return;
+  let list;try{list=JSON.parse(CAR.carDrives())}catch(e){return}
+  if(!Array.isArray(list)||!list.length)return;
+  let n=0;
+  list.forEach(d=>{
+    if(!d||!d.id||!(d.km>0)||S.meta.del[d.id]||S.trips.some(t=>t.id===d.id))return;
+    const at=new Date(d.start),time=String(at.getHours()).padStart(2,'0')+':'+String(at.getMinutes()).padStart(2,'0');
+    S.trips.push({id:d.id,veh:S.meta.vehicles.some(v=>v.id===d.veh)?d.veh:veh().id,name:'Drive at '+time,start:isoOf(at),end:'',km:d.km,
+      note:[d.mins?d.mins+' min':'',d.top?'top '+d.top+' km/h':''].filter(Boolean).join(' · '),time,src:'obd',fuel:d.fuel>0?d.fuel:null,u:nowMs()});
+    n++;
+  });
+  if(n)touch('fuel_journey');
+  if(n&&D.storage!=='ok')return;
+  CAR.carTaken(JSON.stringify(list.map(d=>d&&d.id)));
+  if(n){if(tab==='trips'||tab==='overview')render();toast(n===1?'Drive logged':n+' drives logged')}
+}
+if(CAR){
+  let beat=0,searching=false;
+  setInterval(()=>{
+    if(document.visibilityState!=='visible')return;
+    if(beat++%5===0)takeDrives();
+    const open=!!$('#car-found');
+    if(searching&&!open)CAR.carSearchStop();
+    searching=open;
+    if(tab!=='trips'&&!open)return;
+    const c=carState();
+    if(open)paintSearch(c);
+    const el=$('#carlive');if(el&&c){const x=carLive(c);if(x!==carHtml){carHtml=x;el.innerHTML=x}}
+  },1000);
+  window.__saved=(ok,cancelled)=>{if(!cancelled)toast(ok?'File saved':'Could not save the file')};
+  window.__back=()=>{if($('.sheet')){closeSheet();return true}if(tab!=='overview'){tab='overview';render();window.scrollTo(0,0);return true}return false};
 }
 /* ---------- drives from the OBD2 Reader app: screenshots or recorded CSV files ---------- */
 let drv=null;
@@ -2632,7 +2729,7 @@ async function offerFile(name,text){
     const dl=window.claude&&window.claude.use?await withTimeout(window.claude.use('downloads'),5000):null;
     if(!dl)throw new Error('none');
     await dl.save({filename:name,data:text});
-    toast('Saved '+name);
+    if(!CAR)toast('Saved '+name);
   }catch(e){
     if(e&&e.code==='declined')return;
     openSheet('<div class="sheet-h"><h2>Copy your data</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
@@ -2802,6 +2899,13 @@ document.addEventListener('click',function(ev){
     case 'edit-odo':openOdo(id);break;
     case 'save-odo':saveOdo(id||'');break;
     case 'import-drv':openDrives();break;
+    case 'drv-all':drvAll=!drvAll;render();break;
+    case 'car-find':openCarSearch();break;
+    case 'car-pick':{const d=carFound[+t.dataset.i];if(d){CAR.carPair(d.mac,d.name,!!d.ble,veh().id);closeSheet();setTimeout(render,1200);toast('Connecting to '+d.name)}break}
+    case 'car-now':CAR.carNow();toast('Looking for the adapter…');break;
+    case 'car-free':CAR.carUnrestrict();break;
+    case 'car-log':offerFile('tankbook-adapter-log.txt',CAR.carLog());break;
+    case 'car-forget':if(!arm('carf',t,'Tap again to forget'))break;armed=null;CAR.carForget();setTimeout(render,300);break;
     case 'save-drv':saveDrives();break;
     case 'save-bal':saveBal();break;
     case 'year':yearSel=t.dataset.y;render();break;
@@ -2867,6 +2971,8 @@ document.addEventListener('change',function(ev){
   if(ev.target.id==='log-m'){logMonth=ev.target.value;logLimit=100;render();return}
   if(ev.target.id==='t-round'){tripOut();return}
   if(ev.target.id==='e-cat'){const n=document.getElementById('e-next');if(n)n.hidden=ev.target.value!=='Service';return}
+  if(ev.target.id==='car-on'){CAR.carOn(ev.target.checked);setTimeout(render,600);return}
+  if(ev.target.id==='car-veh'){CAR.carVehicle(ev.target.value);toast('Saved');return}
   if(ev.target.id==='drv-file'){const fs=[...(ev.target.files||[])];if(fs.length)readDrives(fs);return}
   if(ev.target.id==='imp-file'){
     const f=ev.target.files&&ev.target.files[0];if(!f)return;
