@@ -483,6 +483,18 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .tc-s small{display:block;font-size:11px;color:var(--ink2)}
 .tc-s b{font-family:var(--font-display);font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .tc-n{margin-top:8px;font-size:12px;color:var(--ink2)}
+.tmon{padding:0}
+.tmon>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tmon>summary::-webkit-details-marker{display:none}
+.tmon>summary b{flex:1;font-family:var(--font-display);font-size:17px;font-weight:600}
+.tmon>summary span{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.tmon>summary svg{width:16px;height:16px;flex:0 0 auto;stroke:var(--ink2);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.tmon[open]>summary svg{transform:rotate(180deg)}
+.tmon>div{padding:0 16px 6px}
+.tgrp{font-size:12px;font-weight:600;color:var(--ink2);padding:12px 0 2px;border-top:1px solid var(--line)}
+.trow .mid b,.trow .mid small{white-space:normal}
+:root .tgrp+.row{border-top:0}
+.trow .end b{white-space:nowrap}
 .health{display:flex;align-items:center;gap:12px}
 .health .hd{flex:0 0 auto;width:12px;height:12px;border-radius:50%;background:var(--ink2);position:relative}
 .health.ok .hd{background:var(--good)}.health.warn .hd{background:#f0a93b}.health.bad .hd{background:var(--bad)}
@@ -1197,7 +1209,7 @@ function applyPal(){const r=document.documentElement;const p=PAL==='auto'?carPal
 applyPal();
 let swapNext=false,addCat=null,addCredit=false;
 let odoConfirm=null;
-let tab='overview',logFilter='all',logLimit=100,addKind='fill',yearSel=null,logQ='',logMonth='',logStation='';
+let tripSort='month',tab='overview',logFilter='all',logLimit=100,addKind='fill',yearSel=null,logQ='',logMonth='',logStation='';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const todayIso=()=>isoOf(new Date());
@@ -2229,28 +2241,36 @@ function tripSum(t,s,tollList){
   const total=(fuel||0)+tolls;
   return {fuel,tolls,total,ok:fuel!=null||tolls>0,perKm:t.km>0?total/t.km:null,each:t.people>1?total/t.people:null};
 }
-function tripExtra(t){
-  const end=t.end||t.start,days=Math.max(1,dayNum(end)-dayNum(t.start)+1);
-  const fr=computeFills(vf()).filter(f=>f.kmpl!=null&&f.date>=t.start&&f.date<=end);
-  const kmpl=fr.length?sum(fr,f=>f.kmpl)/fr.length:null;
-  const parts=[days+' day'+(days===1?'':'s')];
-  if(days>1)parts.push(fmtN(t.km/days,0)+' km/day');
-  if(kmpl!=null)parts.push(fmtN(kmpl,1)+' km/l on trip fills');
-  return '<div class="tc-x">'+parts.map(esc).join(' · ')+'</div>';
+// A road trip runs over a day or covers 150 km or more. Everything else (the Tandur runs, day trips) is a short drive.
+const isRoad=t=>t.km>=150||!!(t.end&&t.end!==t.start);
+// Start time in minutes, from the drive itself or from a note such as "2:12 pm – 4:49 pm", so two drives on one day stay in order.
+function tripMin(t){
+  let m=/^(\d{1,2}):(\d{2})$/.exec(t.time||'');if(m)return m[1]*60+ +m[2];
+  m=/(\d{1,2}):(\d{2}) ?([ap])m/i.exec(t.note||'');
+  return m?(m[1]%12+(/p/i.test(m[3])?12:0))*60+ +m[2]:0;
 }
-function tripRow(t,s,tollList){
-  const when=t.end&&t.end!==t.start?fmtShort(t.start)+' – '+fmtDate(t.end):fmtDate(t.start);
-  const c=tripSum(t,s,tollList);
-  const cell=(l,v)=>'<div><small>'+l+'</small><b>'+v+'</b></div>';
-  return '<button class="card tcard" type="button" data-act="edit-trip" data-id="'+esc(t.id)+'">'+
-    '<div class="tc-h"><b>'+esc(t.name)+'</b><span>'+when+'</span></div>'+
-    '<div class="route"><span class="dt"></span><span class="ln"></span><span class="km">'+fmtN(t.km,t.km%1?1:0)+' km</span><span class="ln b"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></div>'+
-    (c.ok?'<div class="tc-s">'+cell('Est. cost',inr(c.total,0))+cell('Per km',c.perKm!=null?inr(c.perKm,2):'—')+(c.each!=null?cell('Each of '+t.people,inr(c.each,0)):c.tolls>0?cell('Tolls',inr(c.tolls,0)):cell('Fuel',c.fuel!=null?inr(c.fuel,0):'—'))+'</div>':'<div class="tc-s" style="grid-template-columns:1fr"><div><small>Cost</small><b>Needs two full tanks to estimate</b></div></div>')+
-    tripExtra(t)+(Number.isFinite(t.odoStart)&&t.odoStart>0?'<div class="tc-o"><small>Odometer</small><b>'+fmtN(t.odoStart,0)+(Number.isFinite(t.odoEnd)&&t.odoEnd>0?' → '+fmtN(t.odoEnd,0):'')+' km</b></div>':'')+
-    (t.note?'<div class="tc-n">'+esc(t.note)+'</div>':'')+'</button>';
+const tripNewest=(a,b)=>b.start.localeCompare(a.start)||tripMin(b)-tripMin(a);
+function tripLine(t,s,tolls,year){
+  const c=tripSum(t,s,tolls),note=String(t.note||'').replace(/ ?· ?phone GPS$|^phone GPS$/,'');
+  const f=year?fmtDate:fmtShort,day=t.end&&t.end!==t.start?fmtShort(t.start)+' – '+f(t.end):f(t.start);
+  return '<button class="row trow" type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"><span class="mid"><b>'+esc(t.name)+'</b><small>'+day+(note?' · '+esc(note):'')+'</small></span>'+
+    '<span class="end"><b>'+fmtN(t.km,0)+' km</b>'+(c.ok?'<small>~'+inr(c.total,0)+'</small>':'')+'</span></button>';
 }
+function tripList(trips,s,tolls){
+  const cnt=n=>n+' trip'+(n===1?'':'s');
+  if(tripSort==='long')return '<div class="card" style="padding:4px 16px">'+trips.slice().sort((a,b)=>b.km-a.km||tripNewest(a,b)).map(t=>tripLine(t,s,tolls,true)).join('')+'</div>';
+  const by={};trips.forEach(t=>{const m=t.start.slice(0,7);(by[m]=by[m]||[]).push(t)});
+  return Object.keys(by).sort().reverse().map((m,i)=>{
+    const l=by[m],road=l.filter(isRoad),near=l.filter(t=>!isRoad(t)),open=m in tripOpen?tripOpen[m]:i===0;
+    const grp=(name,x)=>x.length?(road.length&&near.length?'<div class="tgrp">'+name+'</div>':'')+x.map(t=>tripLine(t,s,tolls)).join(''):'';
+    return '<details class="card tmon" data-mon="'+m+'"'+(open?' open':'')+'><summary><b>'+fmtMonth(m)+'</b><span>'+cnt(l.length)+' · '+fmtN(sum(l,t=>t.km),0)+' km</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div>'+
+      grp('Road trips',road)+grp('Short drives',near)+'</div></details>';
+  }).join('');
+}
+const tripOpen={};
+document.addEventListener('toggle',e=>{const m=e.target&&e.target.dataset&&e.target.dataset.mon;if(m)tripOpen[m]=e.target.open},true);
 function viewJourney(){
-  const v=veh(),rd=readingsAll(),trips=S.trips.filter(t=>t.veh===v.id).sort((a,b)=>b.start.localeCompare(a.start));
+  const v=veh(),rd=readingsAll(),trips=S.trips.filter(t=>t.veh===v.id).sort(tripNewest);
   const odos=S.odos.filter(o=>o.veh===v.id);
   let h='<div class="stack">';
   if(rd.length){
@@ -2266,8 +2286,9 @@ function viewJourney(){
   }
   const tk=sum(trips,t=>t.km);
   const ts=summarize(computeFills(vf()),vs(),todayIso()),tl=vs().filter(isToll);
-  h+='<div class="sec-title">Trips'+(trips.length?' · '+trips.length+' · '+fmtN(tk,1)+' km':'')+'</div>'+
-    (trips.length?trips.map(t=>tripRow(t,ts,tl)).join(''):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
+  h+='<div class="sec-title">Trips'+(trips.length?' · '+trips.length+' · '+fmtN(tk,0)+' km':'')+'</div>'+
+    (trips.length>1?'<div class="seg" role="group" aria-label="Sort trips" style="align-self:flex-start">'+[['month','By month'],['long','Longest']].map(x=>'<button type="button" data-act="trip-sort" data-s="'+x[0]+'" aria-pressed="'+(tripSort===x[0])+'">'+x[1]+'</button>').join('')+'</div>':'')+
+    (trips.length?tripList(trips,ts,tl):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
     '<div class="btns-row"><button class="btn pri" data-act="add-trip" type="button">Add a trip</button><button class="btn" data-act="plan-trip" type="button">Plan next trip</button></div>';
   h+='<div class="sec-title">Odometer readings'+(odos.length?' · '+odos.length:'')+'</div>';
   if(odos.length){
@@ -2682,6 +2703,7 @@ document.addEventListener('click',function(ev){
       else if(t.dataset.kind==='odo'){S.odos=S.odos.filter(x=>x.id!==id);tomb(id);touch('fuel_journey','fuel_meta')}
       else{S.expenses=S.expenses.filter(x=>x.id!==id);tomb(id);touch('fuel_expenses','fuel_meta')}
       armed=null;closeSheet();render();toast('Deleted');break;
+    case 'trip-sort':tripSort=t.dataset.s;render();break;
     case 'logf':logFilter=t.dataset.f;logLimit=100;render();break;
     case 'wrapped':openWrapped(t.dataset.y);break;
     case 'wrap-share':shareWrapped();break;
