@@ -507,21 +507,27 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 :root:root:root .tbar button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink2);font:500 15px/1 var(--font-body)}
 :root:root:root .tbar button[aria-pressed="true"]{background:none!important;color:var(--ink)!important}
 .tmon+.tmon{margin-top:30px}
-.tmon h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 2px;font:500 14px/1.4 var(--font-body);color:var(--ink2);font-variant-numeric:tabular-nums}
-.tpic{display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:center;gap:20px;width:100%;min-height:112px;padding:12px 4px;border:0;background:none;text-align:left;color:inherit;font:inherit}
-.tpic.plain{grid-template-columns:1fr;min-height:76px}
+.tmon h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px;font:500 14px/1.4 var(--font-body);color:var(--ink2);font-variant-numeric:tabular-nums}
+.tmon>.card{margin-top:12px}
+.tpic{display:grid;grid-template-columns:minmax(0,1fr) 112px;align-items:center;gap:16px;width:100%;min-height:124px;padding:18px 20px;text-align:left;color:inherit;font:inherit}
+.tpic.plain{grid-template-columns:1fr;min-height:92px}
 .tpic b{display:block;font-family:var(--font-display);font-size:24px;font-weight:500;line-height:1.2;letter-spacing:-.01em;overflow-wrap:break-word}
 .tpic span span{display:block;margin-top:6px;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .tpic svg{width:112px;height:84px;overflow:visible}
 .tpic svg path{fill:none;stroke:var(--acc);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.todo{display:flex;gap:24px;margin:22px 4px 0}
-:root:root:root .todo button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--acc);font:500 15px/1 var(--font-body)}
+.todo{display:flex;gap:10px;flex-wrap:wrap}
 .tcost{margin:0 0 14px;font-size:14px;color:var(--ink2)}
 .tcost b{color:var(--ink);font-weight:500}
 .tnear summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;font-size:14px;color:var(--ink2);cursor:pointer;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
 .tnear summary::-webkit-details-marker{display:none}
 .tnear summary span{flex:1}
 .tnear summary svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.tnear.card{padding:4px 20px}
+.tnear.card summary{padding:0;min-height:52px;color:var(--ink);font-size:15px}
+.tnear.card .tday,.trank.card button{padding:12px 0;border-top:1px solid rgba(128,128,128,.2)}
+.trank.card{padding:6px 20px}
+.trank.card button:first-child{border-top:0}
+summary.card{padding:0 20px!important;min-height:60px!important;color:var(--ink)!important;font-size:15px!important}
 .tnear[open] summary svg{transform:rotate(180deg)}
 .tday{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 4px;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .tday .d{align-self:start;padding-top:3px;text-align:center}
@@ -537,7 +543,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .trank small{display:block;margin-top:2px;font-size:12.5px;color:var(--ink2)}
 .trank i{display:block;height:3px;margin-top:9px;border-radius:2px;background:var(--acc);opacity:.4}
 .trank .road i{opacity:1}
-:is(.tpic,.tday,.trank button,.tnear summary,.tbar button,.todo button):focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:14px}
+:is(.tpic,.tday,.trank button,.tnear summary,.tbar button):focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:14px}
 @media (prefers-reduced-motion:reduce){.tnear summary svg{transition:none}}
 .health{display:flex;align-items:center;gap:12px}
 .health .hd{flex:0 0 auto;width:12px;height:12px;border-radius:50%;background:var(--ink2);position:relative}
@@ -2342,7 +2348,7 @@ function roadsArt(trips){
 }
 function roadCard(t){
   const art=routeArt(t.route);
-  return '<button class="tpic'+(art?'':' plain')+'" type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"><span><b>'+esc(t.name.replace(/\s+trip$/i,''))+'</b><span>'+tripWhen(t)+', '+fmtN(t.km,0)+' km</span></span>'+art+'</button>';
+  return '<button class="card tpic'+(art?'':' plain')+'" type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"><span><b>'+esc(t.name.replace(/\s+trip$/i,''))+'</b><span>'+tripWhen(t)+', '+fmtN(t.km,0)+' km</span></span>'+art+'</button>';
 }
 function dayLine(t,prev){
   const note=tripNote(t),same=prev&&prev.start===t.start;
@@ -2352,13 +2358,13 @@ function dayLine(t,prev){
 function tripList(trips){
   if(tripSort==='long'){
     const l=trips.slice().sort((a,b)=>b.km-a.km||tripNewest(a,b)),mx=l[0].km;
-    return '<div class="trank">'+l.map(t=>'<button type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"'+(isRoad(t)?' class="road"':'')+'><div><span>'+esc(isRoad(t)?t.name.replace(/\s+trip$/i,''):t.name)+'</span><span>'+fmtN(t.km,0)+' km</span></div><small>'+tripWhen(t,true)+'</small><i style="width:'+Math.max(2,t.km/mx*100).toFixed(1)+'%"></i></button>').join('')+'</div>';
+    return '<div class="card trank">'+l.map(t=>'<button type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"'+(isRoad(t)?' class="road"':'')+'><div><span>'+esc(isRoad(t)?t.name.replace(/\s+trip$/i,''):t.name)+'</span><span>'+fmtN(t.km,0)+' km</span></div><small>'+tripWhen(t,true)+'</small><i style="width:'+Math.max(2,t.km/mx*100).toFixed(1)+'%"></i></button>').join('')+'</div>';
   }
   const by={},yr=todayIso().slice(0,4);trips.forEach(t=>{const m=t.start.slice(0,7);(by[m]=by[m]||[]).push(t)});
   return Object.keys(by).sort().reverse().map(m=>{
     const l=by[m],road=l.filter(isRoad),near=l.filter(t=>!isRoad(t)),open=m in tripOpen?tripOpen[m]:!road.length;
     return '<section class="tmon"><h3><span>'+MONTHS_FULL[+m.slice(5,7)-1]+(m.slice(0,4)===yr?'':' '+m.slice(0,4))+'</span>'+(l.length>1?'<span>'+fmtN(sum(l,t=>t.km),0)+' km</span>':'')+'</h3>'+road.map(t=>roadCard(t)).join('')+
-      (near.length?'<details class="tnear" data-mon="'+m+'"'+(open?' open':'')+'><summary><span>'+near.length+' short drive'+(near.length===1?'':'s')+', '+fmtN(sum(near,t=>t.km),0)+' km</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>'+near.map((t,i)=>dayLine(t,near[i-1])).join('')+'</details>':'')+'</section>';
+      (near.length?'<details class="card tnear" data-mon="'+m+'"'+(open?' open':'')+'><summary><span>'+near.length+' short drive'+(near.length===1?'':'s')+', '+fmtN(sum(near,t=>t.km),0)+' km</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>'+near.map((t,i)=>dayLine(t,near[i-1])).join('')+'</details>':'')+'</section>';
   }).join('');
 }
 const tripOpen={};let tripDraw=false;
@@ -2383,8 +2389,8 @@ function viewJourney(){
   if(trips.length)h+='<div class="thero'+(tripDraw?' go':'')+'"><b>'+fmtN(tk,0)+'<small>km</small></b><span>'+trips.length+' trip'+(trips.length===1?'':'s')+' since '+MONTHS_FULL[+trips[trips.length-1].start.slice(5,7)-1]+' '+trips[trips.length-1].start.slice(0,4)+'</span>'+roadsArt(trips)+'</div>';
   if(trips.length>1)h+='<div class="tbar"><div role="group" aria-label="Sort trips">'+[['month','By month'],['long','Longest']].map(x=>'<button type="button" data-act="trip-sort" data-s="'+x[0]+'" aria-pressed="'+(tripSort===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   h+=(trips.length?tripList(trips):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
-    '<div class="todo"><button data-act="add-trip" type="button">Add a trip</button><button data-act="plan-trip" type="button">Plan next trip</button></div>';
-  h+='<details class="tnear" data-mon="odo"'+(tripOpen.odo?' open':'')+'><summary><span>Odometer'+(rd.length?', '+fmtN(rd[rd.length-1].odo,0)+' km':'')+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="stack" style="padding-top:8px">'+od+'<div class="sec-title">Odometer readings'+(odos.length?' · '+odos.length:'')+'</div>';
+    '<div class="todo"><button class="btn" data-act="add-trip" type="button">Add a trip</button><button class="btn" data-act="plan-trip" type="button">Plan next trip</button></div>';
+  h+='<details class="tnear" data-mon="odo"'+(tripOpen.odo?' open':'')+'><summary class="card"><span>Odometer'+(rd.length?', '+fmtN(rd[rd.length-1].odo,0)+' km':'')+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="stack" style="padding-top:16px">'+od+'<div class="sec-title">Odometer readings'+(odos.length?' · '+odos.length:'')+'</div>';
   if(odos.length){
     h+='<div class="card" style="padding:4px 16px">';
     const asc=rd;
