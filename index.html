@@ -488,9 +488,20 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
 .thero b{display:block;font-family:var(--font-display);font-size:46px;font-weight:400;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 .thero b small{font-size:22px;color:var(--ink2);letter-spacing:0;margin-left:6px}
 .thero span{display:block;margin-top:6px;font-size:14px;color:var(--ink2)}
-.thero svg{display:block;width:100%;height:auto;max-height:340px;margin:20px 0 6px;overflow:visible}
-.thero path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.thero path.h{stroke-width:10;opacity:.1}
+.thero svg{display:block;width:calc(100% + 32px);height:auto;margin:10px -16px 0;overflow:visible}
+.thero path{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.thero .d{vector-effect:none}
+.thero .land{fill:color-mix(in srgb,var(--acc) 7%,transparent);stroke:color-mix(in srgb,var(--ink) 20%,transparent);stroke-width:1}
+.thero .river{stroke:#7fa3c4;stroke-width:1.2;opacity:.42}
+.thero path.h{stroke-width:11;opacity:.13}
+.thero text{font-family:var(--font-body);font-weight:500;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}
+.thero text.s{fill:var(--ink2)}
+@media (prefers-reduced-motion:no-preference){
+  .thero.go .d{stroke-dasharray:1;animation:road 1.5s cubic-bezier(.4,0,.2,1) both}
+  .thero.go :is(.h,text,.e){animation:roadIn .6s 1.1s both}
+  @keyframes road{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes roadIn{from{opacity:0}}
+}
 .tbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px}
 .tbar div{display:flex;gap:20px}
 :root:root:root .tbar button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink2);font:500 15px/1 var(--font-body)}
@@ -2300,24 +2311,34 @@ function routeArt(route){
   return '<svg viewBox="-6 -6 '+(w+12)+' '+(h+12)+'" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M'+p.map(q=>q.join(' ')).join('L')+'"/>'+
     [['var(--bg)',12],['var(--ink)',7]].map(c=>'<path d="M'+far.join(' ')+'h.01" style="stroke:'+c[0]+';stroke-width:'+c[1]+'"/>').join('')+'</svg>';
 }
-// Every road trip on one picture, north up and to the same scale, each starting from the centre.
+// Telangana and its rivers (Natural Earth), 100 units to a degree.
+const LAND='M186 159L186 155L182 152L186 147L187 139L191 134L199 133L202 121L208 120L214 109L221 106L214 95L207 91L205 85L214 77L219 63L216 60L221 57L228 58L234 63L245 64L246 53L249 46L258 42L261 26L268 18L264 14L261 1L275 10L280 8L304 12L309 16L313 26L318 30L343 44L350 31L380 39L385 33L395 30L401 31L417 47L413 64L415 73L407 82L407 85L414 85L417 96L416 103L412 107L429 120L448 119L454 131L456 128L459 131L467 129L474 134L487 149L494 164L490 173L496 173L499 168L503 176L512 175L511 189L514 206L518 212L531 206L539 210L561 211L564 207L571 210L588 199L591 204L570 220L560 248L555 253L536 258L529 265L509 271L502 285L484 282L477 276L468 279L465 286L458 282L457 292L465 296L476 297L474 304L477 311L468 311L458 306L452 301L444 288L435 288L421 300L420 303L427 308L416 327L411 327L409 320L404 321L398 317L393 321L381 323L377 327L373 326L365 331L350 333L345 341L347 357L344 367L327 365L317 371L315 376L310 375L309 383L302 387L291 383L283 384L277 381L267 382L258 388L252 386L252 395L239 407L219 398L215 401L197 400L176 395L180 390L181 364L186 357L181 352L162 349L158 345L169 338L176 326L173 325L176 321L173 316L178 287L174 276L169 273L169 268L184 247L196 240L199 233L191 235L189 232L181 232L173 227L178 219L184 215L182 207L194 196L191 187L187 182L191 177L188 167L189 161L186 159Z',RIVERS='M28 481L29 477L44 474L53 467L60 467L69 463M19 529L19 523L13 520L14 516L10 517L10 512L6 506L9 502L7 496L8 494L13 494L20 487L27 484L28 481M69 463L72 457L86 454L90 450L93 449L96 446L100 445L105 441L113 441L119 425L124 421L141 398L147 394L155 392L175 394L199 401L215 401L218 398L239 407L243 401L249 397L252 393M-57 165L-55 165L-57 170L-49 168L-48 178L-43 179L-56 192L-53 194L-47 190L-39 196L-45 201L-39 202L-42 211L-39 213L-32 214L-29 218L-23 222L-14 219L-14 224L-8 225L-9 229L-6 230L-2 235L5 236L2 242L6 243L7 247L13 248L16 252L22 248L23 250L26 248L28 255L32 257L39 255L43 256L46 261L45 263L50 266L55 270L62 274L71 272L72 275L75 275L73 278L75 281L75 283L81 276L92 272L93 272L87 281L93 281L92 283L93 284L97 281L101 281L103 283L107 276L110 275L111 281L115 286L120 284L124 285L127 291L128 300L124 306L125 307L128 307L146 317L146 325L149 326L150 332L153 338L161 348M355 332L350 333L345 341L345 351L347 357L345 366L340 368L327 365L324 367M-56 325L-47 339L-42 335L-42 329L-39 327L-32 331L-23 330L-19 336L-14 339L-15 347L-8 343L-3 347L4 345L18 355L24 354L30 358L38 359L43 363L46 370L65 375L75 365L84 365L91 356L97 355L111 347L115 348L119 346L122 342L131 339L133 333L135 339L139 338L147 342L149 346L171 352L181 352L188 355L195 355L204 357L219 368L225 378L236 388L241 390L246 395L252 392L252 386L258 388L267 382L277 381L283 384L291 383L299 387L305 387L309 383L310 375L315 376L317 371L324 367M504 389L498 364L489 354L485 346L465 331L459 332L457 333L446 332L438 329L433 324L433 315L429 308L427 308L424 316L416 327L411 327L409 320L404 321L398 317L393 321L381 323L377 327L373 326L365 331L355 332M-56 27L-44 31L-40 31L-37 35L-25 39L-21 44L-17 44L-16 48L-12 46L-5 51L12 55L18 50L22 52L30 51L30 60L35 59L39 56L40 60L49 59L60 64L67 63L73 67L71 76L69 77L70 79L75 77L75 79L79 80L80 84L87 80L92 79L98 83L98 89L107 88L109 92L113 88L113 85L117 85L119 83L126 85L132 80L139 81L139 79L141 78L143 80L141 83L146 83L149 78L152 80L159 78L161 76L170 74L171 76L170 81L179 89L188 91L191 96L194 96L201 102L218 107L224 107L226 103L232 103L234 99L250 90L256 92L257 97L266 91L281 96L284 92L291 91L294 87L303 89L305 86L309 84L317 86L318 83L326 82L331 85L336 96L342 102L348 104L353 109L362 104L366 105L384 117L386 117L390 122L398 121L402 118L406 111L404 106L405 102L408 106L420 111L429 120L436 121L448 119L454 131L456 128L457 130L457 142L465 148L467 161L487 174L494 188L500 190L505 196L503 212L506 219L506 226L515 226L517 231L527 229L530 233L540 234L545 241L551 241L555 244L564 244L574 251L574 256L580 259L578 270L581 279L587 287L588 293L585 298L586 301L598 332L595 342L587 348L584 346L583 347L584 359M625 319L618 322L604 318L596 311L589 301L588 294';
+// t.at places a route's outline on that map: x, y, x scale, y scale. t.from is the town it started in.
 function roadsArt(trips){
   const L=[];
   trips.forEach(t=>{
-    if(!/^\d+,\d+( \d+,\d+)+$/.test(t.route||''))return;
-    const p=t.route.split(' ').map(q=>q.split(',').map(Number)),a=p[0];let len=0;
-    for(let i=1;i<p.length;i++)len+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
-    if(!(len>0))return;
-    const k=t.km/len;L.push(p.map(q=>[(q[0]-a[0])*k,(q[1]-a[1])*k]));      // km from the start
+    if(!/^\d+,\d+( \d+,\d+)+$/.test(t.route||'')||!Array.isArray(t.at)||t.at.length!==4||!t.at.every(Number.isFinite))return;
+    const p=t.route.split(' ').map(q=>q.split(',').map(Number)).map(q=>[t.at[0]+q[0]*t.at[2],t.at[1]+q[1]*t.at[3]]),a=p[0];
+    L.push({t,p,a,e:p.reduce((m,q)=>Math.hypot(q[0]-a[0],q[1]-a[1])>Math.hypot(m[0]-a[0],m[1]-a[1])?q:m,a)});
   });
-  if(L.length<2)return '';
-  const all=[].concat.apply([],L),mn=i=>Math.min.apply(null,all.map(q=>q[i])),mx=i=>Math.max.apply(null,all.map(q=>q[i])),f=n=>n.toFixed(1);
-  const x=mn(0),y=mn(1),w=mx(0)-x,h=mx(1)-y,R=Math.max.apply(null,all.map(q=>Math.hypot(q[0],q[1]))),pad=R*.03;
-  const far=l=>l.reduce((m,q)=>Math.hypot(q[0],q[1])>Math.hypot(m[0],m[1])?q:m),ds=L.map(l=>'M'+l.map(q=>f(q[0])+' '+f(q[1])).join('L'));
-  const dot=(q,c,n)=>'<path d="M'+f(q[0])+' '+f(q[1])+'h.01" style="stroke:'+c+';stroke-width:'+n+'"/>';
-  return '<svg viewBox="'+[x-pad,y-pad,w+2*pad,h+2*pad].map(f).join(' ')+'" role="img" aria-label="The routes of '+L.length+' road trips"><defs><radialGradient id="roads" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="'+f(R*.8)+'"><stop offset="0" stop-color="var(--g1,var(--acc))" stop-opacity=".45"/><stop offset=".45" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--g2,var(--acc))"/></radialGradient></defs>'+
-    ds.map(d=>'<path class="h" d="'+d+'" stroke="url(#roads)"/>').join('')+ds.map(d=>'<path d="'+d+'" stroke="url(#roads)"/>').join('')+
-    L.map(l=>dot(far(l),'var(--bg)',12)+dot(far(l),'var(--ink)',6)).join('')+dot([0,0],'var(--bg)',12)+dot([0,0],'var(--ink2)',5)+'</svg>';
+  if(!L.length)return '';
+  const all=[].concat.apply([],L.map(l=>l.p)),mn=i=>Math.min.apply(null,all.map(q=>q[i])),mx=i=>Math.max.apply(null,all.map(q=>q[i])),f=n=>n.toFixed(1);
+  let x=mn(0),y=mn(1),w=mx(0)-x,h=mx(1)-y;const m=Math.max(w,h)*.13;x-=m;y-=m*.75;w+=2*m;h+=m*1.6;
+  const u=w/440,cx=x+w/2,cy=y+h/2,seen={},dot=(q,c,n)=>'<path class="e" d="M'+f(q[0])+' '+f(q[1])+'h.01" style="stroke:'+c+';stroke-width:'+n+'"/>';
+  // A label goes above or below its dot, whichever side is free.
+  const used=[],word=(s,q,dy,c)=>{if(!s||seen[s])return '';seen[s]=1;const k=(q[0]-x)/w,an=k>.8?'end':k<.2?'start':'middle',ox=an==='end'?6*u:an==='start'?-6*u:0;
+    const wd=s.length*7*u,x0=q[0]+ox-(an==='end'?wd:an==='start'?0:wd/2),hit=v=>used.some(b=>x0<b[0]+b[2]&&b[0]<x0+wd&&Math.abs(q[1]+v*u-b[1])<15*u);
+    if(hit(dy)&&!hit(dy<0?21:-12))dy=dy<0?21:-12;used.push([x0,q[1]+dy*u,wd]);
+    return '<text class="'+c+'" x="'+f(q[0]+ox)+'" y="'+f(q[1]+dy*u)+'" text-anchor="'+an+'" font-size="'+f((c==='s'?11.5:13)*u)+'" stroke-width="'+f(4*u)+'">'+esc(s)+'</text>'};
+  const d=L.map(l=>'M'+l.p.map(q=>f(q[0])+' '+f(q[1])).join('L'));
+  return '<svg viewBox="'+[x,y,w,h].map(f).join(' ')+'" role="img" aria-label="Map of '+L.length+' road trips"><defs>'+
+    '<radialGradient id="rg" gradientUnits="userSpaceOnUse" cx="'+f(L[0].a[0])+'" cy="'+f(L[0].a[1])+'" r="'+f(w*.55)+'"><stop offset="0" stop-color="var(--g1,var(--acc))"/><stop offset=".5" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--g2,var(--acc))"/></radialGradient>'+
+    '<radialGradient id="mf" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate('+f(cx)+' '+f(cy)+') scale('+f(w*.52)+' '+f(h*.5)+')"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'+
+    '<mask id="mm" maskUnits="userSpaceOnUse" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"><rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" fill="url(#mf)"/></mask></defs>'+
+    '<g mask="url(#mm)"><path class="land" d="'+LAND+'"/><path class="river" d="'+RIVERS+'"/></g>'+
+    d.map(q=>'<path class="h" d="'+q+'" stroke="url(#rg)"/>').join('')+d.map(q=>'<path class="d" pathLength="1" d="'+q+'" stroke="url(#rg)" style="stroke-width:'+f(2.2*u)+'"/>').join('')+
+    L.map(l=>dot(l.e,'var(--bg)',12)+dot(l.e,'var(--ink)',7)).join('')+L.map(l=>dot(l.a,'var(--bg)',10)+dot(l.a,'var(--ink2)',5)).join('')+
+    L.map(l=>word(l.t.name.replace(/\s+trip$/i,'').split(/\s+(?:and|&)\s+/i)[0].replace(/\s+[a-z]\S*$/,''),l.e,l.e[1]<l.a[1]?-12:21,'')).join('')+L.map(l=>word(l.t.from,l.a,-11,'s')).join('')+'</svg>';
 }
 function roadCard(t){
   const art=routeArt(t.route);
@@ -2340,7 +2361,7 @@ function tripList(trips){
       (near.length?'<details class="tnear" data-mon="'+m+'"'+(open?' open':'')+'><summary><span>'+near.length+' short drive'+(near.length===1?'':'s')+', '+fmtN(sum(near,t=>t.km),0)+' km</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>'+near.map((t,i)=>dayLine(t,near[i-1])).join('')+'</details>':'')+'</section>';
   }).join('');
 }
-const tripOpen={};
+const tripOpen={};let tripDraw=false;
 document.addEventListener('toggle',e=>{const m=e.target&&e.target.dataset&&e.target.dataset.mon;if(m)tripOpen[m]=e.target.open},true);
 function viewJourney(){
   const v=veh(),rd=readingsAll(),trips=S.trips.filter(t=>t.veh===v.id).sort(tripNewest);
@@ -2359,7 +2380,7 @@ function viewJourney(){
   }
   const tk=sum(trips,t=>t.km);
   
-  if(trips.length)h+='<div class="thero"><b>'+fmtN(tk,0)+'<small>km</small></b><span>'+trips.length+' trip'+(trips.length===1?'':'s')+' since '+MONTHS_FULL[+trips[trips.length-1].start.slice(5,7)-1]+' '+trips[trips.length-1].start.slice(0,4)+'</span>'+roadsArt(trips)+'</div>';
+  if(trips.length)h+='<div class="thero'+(tripDraw?' go':'')+'"><b>'+fmtN(tk,0)+'<small>km</small></b><span>'+trips.length+' trip'+(trips.length===1?'':'s')+' since '+MONTHS_FULL[+trips[trips.length-1].start.slice(5,7)-1]+' '+trips[trips.length-1].start.slice(0,4)+'</span>'+roadsArt(trips)+'</div>';
   if(trips.length>1)h+='<div class="tbar"><div role="group" aria-label="Sort trips">'+[['month','By month'],['long','Longest']].map(x=>'<button type="button" data-act="trip-sort" data-s="'+x[0]+'" aria-pressed="'+(tripSort===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   h+=(trips.length?tripList(trips):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
     '<div class="todo"><button data-act="add-trip" type="button">Add a trip</button><button data-act="plan-trip" type="button">Plan next trip</button></div>';
@@ -2767,7 +2788,7 @@ document.addEventListener('click',function(ev){
   if(act.indexOf('save-')===0){const n=Date.now();if(n-lastSaveTap<500)return;lastSaveTap=n}
   try{switch(act){
     case 'pal':PAL=t.dataset.p;try{localStorage.setItem('tankbook.pal2',PAL)}catch(e){}applyPal();render();break;
-    case 'tab':{const order=['overview','trends','log','trips','more'],nt=t.dataset.tab;document.documentElement.style.setProperty('--dir',order.indexOf(nt)>=order.indexOf(tab)?1:-1);tab=nt;swapNext=true;render();window.scrollTo(0,0);if(tab==='overview')countUp();break}
+    case 'tab':{const order=['overview','trends','log','trips','more'],nt=t.dataset.tab;document.documentElement.style.setProperty('--dir',order.indexOf(nt)>=order.indexOf(tab)?1:-1);tab=nt;swapNext=true;tripDraw=nt==='trips';render();tripDraw=false;window.scrollTo(0,0);if(tab==='overview')countUp();break}
     case 'add':openAdd();break;
     case 'addk':addKind=t.dataset.k;openAdd();break;
     case 'close':closeSheet();break;
