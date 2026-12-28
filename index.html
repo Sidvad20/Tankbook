@@ -2328,6 +2328,9 @@ function roadsArt(trips){
     L.push({t,p,a,e:p.reduce((m,q)=>Math.hypot(q[0]-a[0],q[1]-a[1])>Math.hypot(m[0]-a[0],m[1]-a[1])?q:m,a)});
   });
   if(!L.length)return '';
+  // Every drive gets a line. Only road trips get a named destination, and each start town is marked once.
+  L.sort((a,b)=>isRoad(b.t)-isRoad(a.t));
+  const far=L.filter(l=>isRoad(l.t)),home=L.filter((l,i)=>L.findIndex(q=>(q.t.from||'')===(l.t.from||''))===i);
   const all=[].concat.apply([],L.map(l=>l.p)),mn=i=>Math.min.apply(null,all.map(q=>q[i])),mx=i=>Math.max.apply(null,all.map(q=>q[i])),f=n=>n.toFixed(1);
   let x=mn(0),y=mn(1),w=mx(0)-x,h=mx(1)-y;const m=Math.max(w,h)*.13;x-=m;y-=m*.75;w+=2*m;h+=m*1.6;
   const u=w/440,cx=x+w/2,cy=y+h/2,seen={},dot=(q,c,n)=>'<path class="e" d="M'+f(q[0])+' '+f(q[1])+'h.01" style="stroke:'+c+';stroke-width:'+n+'"/>';
@@ -2337,14 +2340,14 @@ function roadsArt(trips){
     if(hit(dy)&&!hit(dy<0?21:-12))dy=dy<0?21:-12;used.push([x0,q[1]+dy*u,wd]);
     return '<text class="'+c+'" x="'+f(q[0]+ox)+'" y="'+f(q[1]+dy*u)+'" text-anchor="'+an+'" font-size="'+f((c==='s'?11.5:13)*u)+'" stroke-width="'+f(4*u)+'">'+esc(s)+'</text>'};
   const d=L.map(l=>'M'+l.p.map(q=>f(q[0])+' '+f(q[1])).join('L'));
-  return '<svg viewBox="'+[x,y,w,h].map(f).join(' ')+'" role="img" aria-label="Map of '+L.length+' road trips"><defs>'+
+  return '<svg viewBox="'+[x,y,w,h].map(f).join(' ')+'" role="img" aria-label="Map of '+L.length+' trips"><defs>'+
     '<radialGradient id="rg" gradientUnits="userSpaceOnUse" cx="'+f(L[0].a[0])+'" cy="'+f(L[0].a[1])+'" r="'+f(w*.55)+'"><stop offset="0" stop-color="var(--g1,var(--acc))"/><stop offset=".5" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--g2,var(--acc))"/></radialGradient>'+
     '<radialGradient id="mf" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate('+f(cx)+' '+f(cy)+') scale('+f(w*.52)+' '+f(h*.5)+')"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'+
     '<mask id="mm" maskUnits="userSpaceOnUse" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"><rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" fill="url(#mf)"/></mask></defs>'+
     '<g mask="url(#mm)"><path class="land" d="'+LAND+'"/><path class="river" d="'+RIVERS+'"/></g>'+
-    d.map(q=>'<path class="h" d="'+q+'" stroke="url(#rg)"/>').join('')+d.map(q=>'<path class="d" pathLength="1" d="'+q+'" stroke="url(#rg)" style="stroke-width:'+f(2.2*u)+'"/>').join('')+
-    L.map(l=>dot(l.e,'var(--bg)',12)+dot(l.e,'var(--ink)',7)).join('')+L.map(l=>dot(l.a,'var(--bg)',10)+dot(l.a,'var(--ink2)',5)).join('')+
-    L.map(l=>word(l.t.name.replace(/\s+trip$/i,'').split(/\s+(?:and|&)\s+/i)[0].replace(/\s+[a-z]\S*$/,''),l.e,l.e[1]<l.a[1]?-12:21,'')).join('')+L.map(l=>word(l.t.from,l.a,-11,'s')).join('')+'</svg>';
+    d.slice(0,far.length).concat(d.slice(far.length).join('')||[]).map(q=>'<path class="h" d="'+q+'" stroke="url(#rg)"/>').join('')+d.map((q,i)=>'<path class="d" pathLength="1" d="'+q+'" stroke="'+(i<far.length?'url(#rg)':'var(--g2,var(--acc))')+'" style="stroke-width:'+f((i<far.length?2.2:1.5)*u)+'"/>').join('')+
+    far.map(l=>dot(l.e,'var(--bg)',12)+dot(l.e,'var(--ink)',7)).join('')+home.map(l=>dot(l.a,'var(--bg)',10)+dot(l.a,'var(--ink2)',5)).join('')+
+    far.map(l=>word(l.t.name.replace(/\s+trip$/i,'').split(/\s+(?:and|&)\s+/i)[0].replace(/\s+[a-z]\S*$/,''),l.e,l.e[1]<l.a[1]?-12:21,'')).join('')+home.map(l=>word(l.t.from,l.a,-11,'s')).join('')+'</svg>';
 }
 function roadCard(t){
   const art=routeArt(t.route);
