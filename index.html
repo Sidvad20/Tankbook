@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Tankbook">
-<script src="ocr/scan.js" defer></script><script src="gdrive.js" defer></script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<script src="ocr/scan.js" defer></script><script src="gdrive.js" defer></script><script src="places.js" defer></script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
 <style>:root{color-scheme:light;box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Tankbook</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -502,6 +502,16 @@ main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 170px)}
   @keyframes road{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
   @keyframes roadIn{from{opacity:0}}
 }
+.thero .pmap .land,.thero .pmini .land,#tr-map .land{fill:color-mix(in srgb,var(--ink) 5%,transparent);stroke:color-mix(in srgb,var(--ink) 24%,transparent);stroke-width:1;vector-effect:non-scaling-stroke}
+.phead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.thero .phead svg{width:84px;margin:0;flex:0 0 auto}
+.thero .phead em{font-style:normal;white-space:nowrap;margin-right:10px;display:inline-block}
+.thero .phead i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.thero [data-pl]{cursor:pointer}
+.plc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.plc:empty,.plc[hidden]{display:none}
+.plc.on .chipb{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+#tr-map{margin:0 0 14px}#tr-map svg{display:block;width:100%;max-height:52vh;touch-action:manipulation}
+#tr-map text{font-family:var(--font-body);fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}
 .tbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px}
 .tbar div{display:flex;gap:20px}
 :root:root:root .tbar button{min-height:44px;padding:0;border:0;background:none;box-shadow:none;color:var(--ink2);font:500 15px/1 var(--font-body)}
@@ -1168,7 +1178,7 @@ function parseFuelio(text,mode){
   }
   return res;
 }
-const GRADES=['E20','E10','Regular','Premium','Diesel','Other'];
+const GRADES=['E20','E20 Premium','E10','Regular','Premium','Diesel','Other'];
 const gradeList=cur=>{const s=GRADES.slice();S.fills.forEach(f=>{if(f.grade&&s.indexOf(f.grade)<0)s.splice(s.length-1,0,f.grade)});if(cur&&s.indexOf(cur)<0)s.splice(s.length-1,0,cur);return s};
 
 function tripCost(o){
@@ -2014,11 +2024,11 @@ function telemetryCard(rows,s){
   h+='<div class="tel-sub">Trace · km/l</div><svg class="trace" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="km per litre trace, last '+pts.length+' laps"><line class="tr-best" x1="0" x2="'+W+'" y1="'+Y(best).toFixed(1)+'" y2="'+Y(best).toFixed(1)+'"/><line class="tr-avg" x1="0" x2="'+W+'" y1="'+Y(avg).toFixed(1)+'" y2="'+Y(avg).toFixed(1)+'"/><path d="'+pts.map((r,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(r.kmpl).toFixed(1)).join('')+'"/><circle class="tr-last" cx="'+X(pts.length-1).toFixed(1)+'" cy="'+Y(last.kmpl).toFixed(1)+'" r="3.2"/></svg>';
   // timing tower
   const rank=valid.slice().sort((a,b)=>b.kmpl-a.kmpl||b.date.localeCompare(a.date)),top=rank.slice(0,8),lastPos=rank.indexOf(last)+1;
-  const gcol={Premium:'#ff4d4d',E20:'#ffd23f',E10:'#f2f2f2'};
+  const gcol={Premium:'#ff4d4d','E20 Premium':'#ff8a1f',E20:'#ffd23f',E10:'#f2f2f2'};
   const li=(r,pos,extra)=>{const d=r.kmpl-best,isB=d>-1e-9;
     return '<li class="'+tone(r.kmpl)+(isB?' best':'')+(r===last?' last':'')+(extra||'')+'" style="--w:'+Math.max(6,Math.round(100*r.kmpl/best))+'%"><b class="pos">'+pos+'</b><span class="dt">'+fmtShort(r.date)+(r===last?' <em>LAST</em>':'')+'</span><span class="gd" aria-hidden="true" title="'+esc(r.grade||'no grade')+'" style="'+(gcol[r.grade]?'background:'+gcol[r.grade]:'')+'"></span><i class="bar"><u></u></i><span class="val">'+fmtN(r.kmpl,1)+'</span><span class="dl">'+(isB?'BEST':'−'+fmtN(-d,1))+'</span></li>'};
   h+='<div class="tel-sub">Timing · ranked by km/l</div><ol class="tower">'+top.map((r,i)=>li(r,i+1)).join('')+(lastPos>top.length?'<li class="gap" aria-hidden="true">···</li>'+li(last,lastPos):'')+'</ol>';
-  h+='<div class="tel-key"><span><i class="p"></i>Best</span><span><i class="g"></i>Above pace</span><span><i class="y"></i>Below pace</span><span><i class="gd" style="background:#ff4d4d"></i>Premium</span><span><i class="gd" style="background:#ffd23f"></i>E20</span><span><i class="gd" style="background:#f2f2f2"></i>E10</span></div></div>';
+  h+='<div class="tel-key"><span><i class="p"></i>Best</span><span><i class="g"></i>Above pace</span><span><i class="y"></i>Below pace</span><span><i class="gd" style="background:#ff4d4d"></i>Premium</span><span><i class="gd" style="background:#ffd23f"></i>E20</span><span><i class="gd" style="background:#ff8a1f"></i>E20 Premium</span><span><i class="gd" style="background:#f2f2f2"></i>E10</span></div></div>';
   return h;
 }
 function viewTrends(){
@@ -2320,17 +2330,149 @@ function routeArt(route){
 // Telangana and its rivers (Natural Earth), 100 units to a degree.
 const LAND='M186 159L186 155L182 152L186 147L187 139L191 134L199 133L202 121L208 120L214 109L221 106L214 95L207 91L205 85L214 77L219 63L216 60L221 57L228 58L234 63L245 64L246 53L249 46L258 42L261 26L268 18L264 14L261 1L275 10L280 8L304 12L309 16L313 26L318 30L343 44L350 31L380 39L385 33L395 30L401 31L417 47L413 64L415 73L407 82L407 85L414 85L417 96L416 103L412 107L429 120L448 119L454 131L456 128L459 131L467 129L474 134L487 149L494 164L490 173L496 173L499 168L503 176L512 175L511 189L514 206L518 212L531 206L539 210L561 211L564 207L571 210L588 199L591 204L570 220L560 248L555 253L536 258L529 265L509 271L502 285L484 282L477 276L468 279L465 286L458 282L457 292L465 296L476 297L474 304L477 311L468 311L458 306L452 301L444 288L435 288L421 300L420 303L427 308L416 327L411 327L409 320L404 321L398 317L393 321L381 323L377 327L373 326L365 331L350 333L345 341L347 357L344 367L327 365L317 371L315 376L310 375L309 383L302 387L291 383L283 384L277 381L267 382L258 388L252 386L252 395L239 407L219 398L215 401L197 400L176 395L180 390L181 364L186 357L181 352L162 349L158 345L169 338L176 326L173 325L176 321L173 316L178 287L174 276L169 273L169 268L184 247L196 240L199 233L191 235L189 232L181 232L173 227L178 219L184 215L182 207L194 196L191 187L187 182L191 177L188 167L189 161L186 159Z',RIVERS='M28 481L29 477L44 474L53 467L60 467L69 463M19 529L19 523L13 520L14 516L10 517L10 512L6 506L9 502L7 496L8 494L13 494L20 487L27 484L28 481M69 463L72 457L86 454L90 450L93 449L96 446L100 445L105 441L113 441L119 425L124 421L141 398L147 394L155 392L175 394L199 401L215 401L218 398L239 407L243 401L249 397L252 393M-57 165L-55 165L-57 170L-49 168L-48 178L-43 179L-56 192L-53 194L-47 190L-39 196L-45 201L-39 202L-42 211L-39 213L-32 214L-29 218L-23 222L-14 219L-14 224L-8 225L-9 229L-6 230L-2 235L5 236L2 242L6 243L7 247L13 248L16 252L22 248L23 250L26 248L28 255L32 257L39 255L43 256L46 261L45 263L50 266L55 270L62 274L71 272L72 275L75 275L73 278L75 281L75 283L81 276L92 272L93 272L87 281L93 281L92 283L93 284L97 281L101 281L103 283L107 276L110 275L111 281L115 286L120 284L124 285L127 291L128 300L124 306L125 307L128 307L146 317L146 325L149 326L150 332L153 338L161 348M355 332L350 333L345 341L345 351L347 357L345 366L340 368L327 365L324 367M-56 325L-47 339L-42 335L-42 329L-39 327L-32 331L-23 330L-19 336L-14 339L-15 347L-8 343L-3 347L4 345L18 355L24 354L30 358L38 359L43 363L46 370L65 375L75 365L84 365L91 356L97 355L111 347L115 348L119 346L122 342L131 339L133 333L135 339L139 338L147 342L149 346L171 352L181 352L188 355L195 355L204 357L219 368L225 378L236 388L241 390L246 395L252 392L252 386L258 388L267 382L277 381L283 384L291 383L299 387L305 387L309 383L310 375L315 376L317 371L324 367M504 389L498 364L489 354L485 346L465 331L459 332L457 333L446 332L438 329L433 324L433 315L429 308L427 308L424 316L416 327L411 327L409 320L404 321L398 317L393 321L381 323L377 327L373 326L365 331L355 332M-56 27L-44 31L-40 31L-37 35L-25 39L-21 44L-17 44L-16 48L-12 46L-5 51L12 55L18 50L22 52L30 51L30 60L35 59L39 56L40 60L49 59L60 64L67 63L73 67L71 76L69 77L70 79L75 77L75 79L79 80L80 84L87 80L92 79L98 83L98 89L107 88L109 92L113 88L113 85L117 85L119 83L126 85L132 80L139 81L139 79L141 78L143 80L141 83L146 83L149 78L152 80L159 78L161 76L170 74L171 76L170 81L179 89L188 91L191 96L194 96L201 102L218 107L224 107L226 103L232 103L234 99L250 90L256 92L257 97L266 91L281 96L284 92L291 91L294 87L303 89L305 86L309 84L317 86L318 83L326 82L331 85L336 96L342 102L348 104L353 109L362 104L366 105L384 117L386 117L390 122L398 121L402 118L406 111L404 106L405 102L408 106L420 111L429 120L436 121L448 119L454 131L456 128L457 130L457 142L465 148L467 161L487 174L494 188L500 190L505 196L503 212L506 219L506 226L515 226L517 231L527 229L530 233L540 234L545 241L551 241L555 244L564 244L574 251L574 256L580 259L578 270L581 279L587 287L588 293L585 298L586 301L598 332L595 342L587 348L584 346L583 347L584 359M625 319L618 322L604 318L596 311L589 301L588 294';
 // t.at places a route's outline on that map: x, y, x scale, y scale. t.from is the town it started in.
+// ---------- places ----------
+// Town list and India outline come from places.js. Same units as LAND: 100 to a degree of latitude.
+let PL=null;const NOAUTO=new Set(['along','salon']),ALIAS={vizag:'visakhapatnam',vishakhapatnam:'visakhapatnam',bangalore:'bengaluru',mysore:'mysuru',gulbarga:'kalaburagi',bombay:'mumbai',madras:'chennai',calcutta:'kolkata',mahabubnagar:'mahbubnagar',pondicherry:'puducherry',tirumala:'tirumala',kodagu:'coorg',chikkamagaluru:'chikmagalur',yadadri:'yadagirigutta',vijaywada:'vijayawada'};
+const HOME={n:'Hyderabad',x:263.7,y:236},plKey=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function towns(){
+  if(PL)return PL;const src=window.TB_PLACES;if(!src)return null;
+  const by={},all=src.towns.split(';').map((r,i)=>{const q=r.split('|'),o={n:q[0],st:src.states[+q[1]],x:+q[2],y:+q[3],k:plKey(q[0]),top:i<51};(by[o.k]=by[o.k]||[]).push(o);return o});
+  return PL={all,by};
+}
+const near1=(l,a)=>l.reduce((m,q)=>!m||Math.hypot(q.x-a.x,q.y-a.y)<Math.hypot(m.x-a.x,m.y-a.y)?q:m,null);
+// Town names found in a trip's title, in order. When two towns share a name, the one closer to Hyderabad is used.
+function townsIn(s){
+  const T=towns();if(!T)return [];
+  const w=plKey(s).split(' ').filter(Boolean),out=[];
+  for(let i=0;i<w.length;i++)for(let n=Math.min(3,w.length-i);n>0;n--){
+    let k=w.slice(i,i+n).join(' ');k=ALIAS[k]||k;const l=T.by[k];
+    if(!l||NOAUTO.has(k))continue;const q=near1(l,HOME);if(k.length<4&&!q.top)continue;
+    if(!out.some(o=>o.n===q.n))out.push({n:q.n,x:q.x,y:q.y});i+=n-1;break;
+  }
+  return out;
+}
+const okPlace=q=>q&&typeof q.n==='string'&&q.n.trim()&&Number.isFinite(q.x)&&Number.isFinite(q.y);
+function routePts(t){
+  if(!/^\d+,\d+( \d+,\d+)+$/.test(t.route||'')||!Array.isArray(t.at)||t.at.length!==4||!t.at.every(Number.isFinite))return null;
+  return t.route.split(' ').map(q=>q.split(',').map(Number)).map(q=>[t.at[0]+q[0]*t.at[2],t.at[1]+q[1]*t.at[3]]);
+}
+const farPt=p=>p.reduce((m,q)=>Math.hypot(q[0]-p[0][0],q[1]-p[0][1])>Math.hypot(m[0]-p[0][0],m[1]-p[0][1])?q:m,p[0]);
+const tripLabel=t=>t.name.replace(/\s+trip$/i,'').split(/\s+(?:and|&)\s+/i)[0].replace(/\s+[a-z]\S*$/,'');
+// Where a trip went: places picked by hand, else towns named in its title, else the far end of its GPS route.
+function placesOf(t){
+  if(Array.isArray(t.places))return t.places.filter(okPlace);
+  const from=t.from||'Hyderabad',l=townsIn(String(t.name).split(/→|->/).pop()).filter(q=>q.n!==from&&q.n!==HOME.n);
+  if(l.length||!isRoad(t))return l;
+  const p=routePts(t);if(!p)return [];const e=farPt(p);return [{n:tripLabel(t),x:e[0],y:e[1]}];
+}
+function startOf(t){if(!t.from||t.from===HOME.n)return HOME;const T=towns(),l=T&&T.by[plKey(t.from)];return l?near1(l,HOME):HOME}
+// Without a GPS route, a trip is drawn as gentle curves from its start through each place.
+function curvePts(t){
+  const l=placesOf(t);if(!l.length)return null;const s=[startOf(t)].concat(l),out=[[s[0].x,s[0].y]];
+  for(let i=1;i<s.length;i++){const a=s[i-1],b=s[i],cx=(a.x+b.x)/2-(b.y-a.y)*.13,cy=(a.y+b.y)/2+(b.x-a.x)*.13;
+    for(let k=1;k<=16;k++){const u=k/16,v=1-u;out.push([v*v*a.x+2*u*v*cx+u*u*b.x,v*v*a.y+2*u*v*cy+u*u*b.y])}}
+  return out;
+}
+function allPlaces(){
+  const m={},none=[];let n=0;
+  S.trips.slice().sort(tripNewest).forEach(t=>{const l=placesOf(t);if(!l.length){if(isRoad(t))none.push(t);return}n++;
+    l.forEach(q=>{const k=plKey(q.n),o=m[k]||(m[k]={k,n:q.n,x:q.x,y:q.y,trips:[]});if(o.trips.indexOf(t)<0)o.trips.push(t)})});
+  return {list:Object.values(m).sort((a,b)=>b.trips.length-a.trips.length||sum(b.trips,t=>t.km)-sum(a.trips,t=>t.km)||a.n.localeCompare(b.n)),none,mapped:n};
+}
+const carCol=id=>{const v=S.meta.vehicles.find(x=>x.id===id)||{};return /swift/i.test(v.name)?'#5aa2ff':/seltos/i.test(v.name)?'#93c47b':'#d6b27c'};
+function placesArt(P){
+  if(!P.list.length)return '';
+  const X=P.list.map(q=>q.x).concat(HOME.x),Y=P.list.map(q=>q.y).concat(HOME.y),f=n=>n.toFixed(1);
+  let x=Math.min.apply(null,X),y=Math.min.apply(null,Y),w=Math.max.apply(null,X)-x,h=Math.max.apply(null,Y)-y;
+  const m=Math.max(w,h,160)*.12;x-=m;y-=m;w+=2*m;h+=2*m;
+  if(w<300){x-=(300-w)/2;w=300}if(h<w*.7){y-=(w*.7-h)/2;h=w*.7}if(h>w*1.25){x-=(h/1.25-w)/2;w=h/1.25}
+  const u=w/440,seen=new Set(),lines=[];
+  S.trips.slice().sort((a,b)=>b.km-a.km).forEach(t=>{const p=routePts(t);if(!p&&!placesOf(t).length)return;
+    const gps=!!p,q=p||curvePts(t),d='M'+q.map(r=>f(r[0])+' '+f(r[1])).join('L');if(seen.has(d))return;seen.add(d);
+    lines.push('<path class="d" pathLength="1" d="'+d+'" stroke="'+carCol(t.veh)+'" style="stroke-width:'+f((gps?1.7:1.5)*u)+';opacity:'+(gps?.8:.6)+'"/>')});
+  // Labels: the most visited places first, each on whichever side of its dot is free. A name with no room is left to the list below.
+  const used=P.list.concat(HOME).map(q=>[q.x-4*u,q.y-4*u,8*u,8*u]),txt=[];
+  const put=(q,cls,sz)=>{const wd=q.n.length*sz*.56*u,ht=sz*1.15*u,g=9*u;
+    const o=[[q.x-wd/2,q.y-g-ht,'middle',q.x,q.y-g-ht*.2],[q.x-wd/2,q.y+g,'middle',q.x,q.y+g+ht*.8],[q.x+g,q.y-ht/2,'start',q.x+g,q.y+ht*.3],[q.x-g-wd,q.y-ht/2,'end',q.x-g,q.y+ht*.3]];
+    if(P.list.some(z=>z!==q&&z.y<q.y&&Math.hypot(z.x-q.x,z.y-q.y)<16*u))o.unshift(o.splice(1,1)[0]);
+    o.push([q.x-wd+g,q.y+g,'end',q.x+g,q.y+g+ht*.8],[q.x-g,q.y+g,'start',q.x-g,q.y+g+ht*.8],[q.x-wd+g,q.y-g-ht,'end',q.x+g,q.y-g-ht*.2],[q.x-g,q.y-g-ht,'start',q.x-g,q.y-g-ht*.2]);
+    const c=o.find(b=>b[0]>x-6*u&&b[0]+wd<x+w+6*u&&b[1]>y&&b[1]+ht<y+h&&!used.some(z=>b[0]<z[0]+z[2]&&z[0]<b[0]+wd&&b[1]<z[1]+z[3]&&z[1]<b[1]+ht));
+    if(!c)return;used.push([c[0],c[1],wd,ht]);txt.push('<text class="'+cls+'" x="'+f(c[3])+'" y="'+f(c[4])+'" text-anchor="'+c[2]+'" font-size="'+f(sz*u)+'" stroke-width="'+f(4*u)+'">'+esc(q.n)+'</text>')};
+  P.list.forEach(q=>put(q,'',12.5));put(HOME,'s',11.5);
+  const dots=P.list.map(q=>{const r=Math.min(9,4+1.5*Math.sqrt(q.trips.length)),c=carCol(q.trips[0].veh);
+    return '<g class="e" data-pl="'+esc(q.k)+'"><circle cx="'+f(q.x)+'" cy="'+f(q.y)+'" r="'+f(r*2*u)+'" fill="'+c+'" opacity=".18"/><circle cx="'+f(q.x)+'" cy="'+f(q.y)+'" r="'+f(r*u)+'" fill="'+c+'" stroke="var(--bg)" stroke-width="'+f(1.5*u)+'"/></g>'}).join('');
+  const cx=f(x+w/2),cy=f(y+h/2);
+  return '<svg class="pmap" viewBox="'+[x,y,w,h].map(f).join(' ')+'" role="img" aria-label="Map of '+P.list.length+' places you have driven to. The same places are listed below."><defs><radialGradient id="pf" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate('+cx+' '+cy+') scale('+f(w*.54)+' '+f(h*.52)+')"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'+
+    '<mask id="pm" maskUnits="userSpaceOnUse" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"><rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" fill="url(#pf)"/></mask></defs>'+
+    '<g mask="url(#pm)"><path class="land" d="'+window.TB_PLACES.map+'"/></g>'+lines.join('')+'<circle class="e" cx="'+HOME.x+'" cy="'+HOME.y+'" r="'+f(3.5*u)+'" fill="var(--ink2)" stroke="var(--bg)" stroke-width="'+f(1.5*u)+'"/>'+dots+txt.join('')+'</svg>';
+}
+// The whole country, small, to show how much of it is lit up.
+function indiaMini(P){return '<svg class="pmini" viewBox="-760 -1750 2880 3110" aria-hidden="true"><path class="land" d="'+window.TB_PLACES.map+'"/>'+P.list.map(q=>'<circle cx="'+Math.round(q.x)+'" cy="'+Math.round(q.y)+'" r="48" fill="'+carCol(q.trips[0].veh)+'"/>').join('')+'</svg>'}
+function placesHero(P){
+  const cars=S.meta.vehicles.filter(v=>P.list.some(q=>q.trips.some(t=>t.veh===v.id)));
+  return '<div class="thero pl'+(tripDraw?' go':'')+'"><div class="phead"><div><b>'+P.list.length+'<small>place'+(P.list.length===1?'':'s')+'</small></b><span>'+cars.map(v=>'<em><i style="background:'+carCol(v.id)+'"></i>'+esc(v.name)+'</em>').join(' ')+'</span></div>'+indiaMini(P)+'</div>'+placesArt(P)+'</div>';
+}
+function placeList(P){
+  return '<div class="card trank pls">'+P.list.map(q=>{const n=q.trips.length;return '<button type="button" data-act="place" data-k="'+esc(q.k)+'"><div><span>'+esc(q.n)+'</span><span>'+n+' trip'+(n===1?'':'s')+'</span></div><small>Last on '+fmtDate(q.trips[0].start)+'</small></button>'}).join('')+'</div>'+
+    (P.none.length?'<div class="card trank pls">'+P.none.map(t=>'<button type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"><div><span>'+esc(t.name)+'</span><span>Add place</span></div><small>Not on the map yet</small></button>').join('')+'</div>':'');
+}
+function tripStats(t){
+  const F=computeFills(S.fills.filter(f=>f.veh===t.veh)),E=S.expenses.filter(e=>e.veh===t.veh&&!isCredit(e)),c=tripSum(t,summarize(F,E,todayIso()),E.filter(isToll));
+  const end=t.end||t.start,k=F.filter(f=>f.kmpl!=null&&f.date>=t.start&&f.date<=end);
+  return {c,kmpl:k.length?sum(k,f=>f.kmpl)/k.length:null};
+}
+function openPlace(k){
+  const q=allPlaces().list.find(x=>x.k===k);if(!q)return;const n=q.trips.length;
+  openSheet('<div class="sheet-h"><h2>'+esc(q.n)+'</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
+    '<p class="tcost">'+n+' trip'+(n===1?'':'s')+', '+fmtN(sum(q.trips,t=>t.km),0)+' km driven in all</p><div class="card trank">'+
+    q.trips.map(t=>{const s=tripStats(t),v=S.meta.vehicles.find(x=>x.id===t.veh),m=[];
+      if(s.c.fuel!=null)m.push('fuel about '+inr(s.c.fuel,0));if(s.c.tolls>0)m.push('tolls '+inr(s.c.tolls,0));if(s.kmpl!=null)m.push(fmtN(s.kmpl,1)+' km/l');
+      return '<button type="button" data-act="edit-trip" data-id="'+esc(t.id)+'"><div><span>'+esc(t.name)+'</span><span>'+fmtN(t.km,0)+' km</span></div><small>'+tripWhen(t,true)+(v&&S.meta.vehicles.length>1?', '+esc(v.name):'')+'</small>'+(m.length?'<small>'+esc(m.join(', ').replace(/^f/,'F').replace(/^t/,'T'))+'</small>':'')+'</button>'}).join('')+'</div>');
+}
+// A finger is wider than a dot, so a tap opens the nearest place within reach.
+document.addEventListener('click',e=>{
+  const sv=e.target.closest&&e.target.closest('.thero svg');if(!sv)return;let b=null,bd=36;
+  sv.querySelectorAll('[data-pl]').forEach(g=>{const r=g.getBoundingClientRect(),d=Math.hypot(r.left+r.width/2-e.clientX,r.top+r.height/2-e.clientY);if(d<bd){bd=d;b=g}});
+  if(b)openPlace(b.dataset.pl);
+});
+// ---------- place picker in the trip sheet ----------
+let trPl=null,trAuto=true,pmView=null;
+const IN_VIEW=[-760,-1750,2880,3110];
+function plChips(){const el=$('#tr-chips');if(!el)return;
+  el.innerHTML=trPl.map((q,i)=>'<button type="button" class="chipb" data-act="pl-del" data-i="'+i+'" aria-label="Remove '+esc(q.n)+'">'+esc(q.n)+' <small aria-hidden="true">✕</small></button>').join('');el.hidden=!trPl.length}
+function plAdd(q){trAuto=false;if(!trPl.some(o=>plKey(o.n)===plKey(q.n)))trPl.push({n:q.n,x:q.x,y:q.y});const i=$('#tr-pl');if(i)i.value='';plSug();plChips()}
+function plSug(){
+  const el=$('#tr-sug'),k=plKey(val('tr-pl')),T=towns();if(!el)return;if(!T||k.length<2){el.innerHTML='';return}
+  const a=ALIAS[k]||k,hit=T.all.filter(o=>o.k.startsWith(a)||o.k.startsWith(k)).slice(0,5);
+  el.innerHTML=hit.map(o=>'<button type="button" class="chipb" data-act="pl-add" data-i="'+T.all.indexOf(o)+'">'+esc(o.n)+' <small>'+esc(o.st)+'</small></button>').join('')||'<p class="hint" style="margin:0 0 8px">Not in the list. Tap the map to place it.</p>';
+}
+function plMap(){
+  const el=$('#tr-map');if(!el||el.hidden||!towns())return;const v=pmView||IN_VIEW,u=v[2]/380,zoom=!!pmView;
+  const inb=towns().all.filter(o=>o.x>v[0]&&o.x<v[0]+v[2]&&o.y>v[1]&&o.y<v[1]+v[3]),used=[],lab=[],rk=o=>{const i=towns().all.indexOf(o);return o.top?i+150:i-51};
+  if(zoom)for(const o of inb.slice().sort((a,b)=>rk(a)-rk(b))){if(lab.length>11)break;const w=o.n.length*7*u,b=[o.x-w/2,o.y-20*u,w,26*u];if(used.some(z=>b[0]<z[0]+z[2]&&z[0]<b[0]+b[2]&&b[1]<z[1]+z[3]&&z[1]<b[1]+b[3]))continue;used.push(b);lab.push(o)}
+  el.innerHTML='<p class="hint" style="margin:0 0 8px">'+(zoom?'Tap the exact spot.':'Tap roughly where you went to zoom in.')+'</p><svg viewBox="'+v.join(' ')+'" role="img" aria-label="Map of India, tap to place the trip"><path class="land" d="'+window.TB_PLACES.map+'"/>'+
+    lab.map(o=>'<circle cx="'+o.x+'" cy="'+o.y+'" r="'+2.5*u+'" fill="var(--ink2)"/><text x="'+o.x+'" y="'+(o.y-7*u)+'" font-size="'+11.5*u+'" stroke-width="'+3*u+'" text-anchor="middle">'+esc(o.n)+'</text>').join('')+
+    trPl.map(q=>'<circle cx="'+q.x+'" cy="'+q.y+'" r="'+5*u+'" fill="var(--acc)"/>').join('')+'</svg>'+(zoom?'<button class="btn sm" type="button" data-act="pl-out">Zoom out</button>':'');
+}
+document.addEventListener('click',e=>{
+  const sv=e.target.closest&&e.target.closest('#tr-map svg');if(!sv)return;
+  const r=sv.getBoundingClientRect(),v=pmView||IN_VIEW,x=v[0]+(e.clientX-r.left)/r.width*v[2],y=v[1]+(e.clientY-r.top)/r.height*v[3];
+  if(!pmView){pmView=[Math.round(x-240),Math.round(y-240),480,480];return plMap()}
+  const near=near1(towns().all,{x,y}),d=Math.hypot(near.x-x,near.y-y),typed=val('tr-pl').trim();
+  plAdd(typed&&!towns().by[plKey(typed)]?{n:typed.slice(0,40),x:Math.round(x),y:Math.round(y)}:d<14?near:{n:'Near '+near.n,x:Math.round(x),y:Math.round(y)});
+  pmView=null;$('#tr-map').hidden=true;$('#tr-mapb').setAttribute('aria-expanded','false');
+});
+window.addEventListener('tb:places',()=>{if(tab==='trips'&&!document.querySelector('.sheet'))render()});
 function roadsArt(trips){
-  const L=[];
+  const L=[];let wide=false;
   trips.forEach(t=>{
-    if(!/^\d+,\d+( \d+,\d+)+$/.test(t.route||'')||!Array.isArray(t.at)||t.at.length!==4||!t.at.every(Number.isFinite))return;
-    const p=t.route.split(' ').map(q=>q.split(',').map(Number)).map(q=>[t.at[0]+q[0]*t.at[2],t.at[1]+q[1]*t.at[3]]),a=p[0];
-    L.push({t,p,a,e:p.reduce((m,q)=>Math.hypot(q[0]-a[0],q[1]-a[1])>Math.hypot(m[0]-a[0],m[1]-a[1])?q:m,a)});
+    const g=routePts(t),p=g||curvePts(t);if(!p||!p.length)return;const a=p[0],pl=placesOf(t);if(!g)wide=true;
+    L.push({t,p,a,pl,g:!!g,e:p.reduce((m,q)=>Math.hypot(q[0]-a[0],q[1]-a[1])>Math.hypot(m[0]-a[0],m[1]-a[1])?q:m,a)});
   });
   if(!L.length)return '';
   // Every drive gets a line. Only road trips get a named destination, and each start town is marked once.
   L.sort((a,b)=>isRoad(b.t)-isRoad(a.t));
-  const far=L.filter(l=>isRoad(l.t)),home=L.filter((l,i)=>L.findIndex(q=>(q.t.from||'')===(l.t.from||''))===i);
+  const far=L.filter(l=>isRoad(l.t)),home=L.filter((l,i)=>L.findIndex(q=>(q.t.from||HOME.n)===(l.t.from||HOME.n))===i);
   const all=[].concat.apply([],L.map(l=>l.p)),mn=i=>Math.min.apply(null,all.map(q=>q[i])),mx=i=>Math.max.apply(null,all.map(q=>q[i])),f=n=>n.toFixed(1);
   let x=mn(0),y=mn(1),w=mx(0)-x,h=mx(1)-y;const m=Math.max(w,h)*.13;x-=m;y-=m*.75;w+=2*m;h+=m*1.6;
   const u=w/440,cx=x+w/2,cy=y+h/2,seen={},dot=(q,c,n)=>'<path class="e" d="M'+f(q[0])+' '+f(q[1])+'h.01" style="stroke:'+c+';stroke-width:'+n+'"/>';
@@ -2344,10 +2486,10 @@ function roadsArt(trips){
     '<radialGradient id="rg" gradientUnits="userSpaceOnUse" cx="'+f(L[0].a[0])+'" cy="'+f(L[0].a[1])+'" r="'+f(w*.55)+'"><stop offset="0" stop-color="var(--g1,var(--acc))"/><stop offset=".5" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--g2,var(--acc))"/></radialGradient>'+
     '<radialGradient id="mf" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate('+f(cx)+' '+f(cy)+') scale('+f(w*.52)+' '+f(h*.5)+')"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'+
     '<mask id="mm" maskUnits="userSpaceOnUse" x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"><rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" fill="url(#mf)"/></mask></defs>'+
-    '<g mask="url(#mm)"><path class="land" d="'+LAND+'"/><path class="river" d="'+RIVERS+'"/></g>'+
+    '<g mask="url(#mm)">'+(wide&&window.TB_PLACES?'<path class="land" d="'+window.TB_PLACES.map+'"/>':'')+'<path class="land" d="'+LAND+'"/><path class="river" d="'+RIVERS+'"/></g>'+
     d.slice(0,far.length).concat(d.slice(far.length).join('')||[]).map(q=>'<path class="h" d="'+q+'" stroke="url(#rg)"/>').join('')+d.map((q,i)=>'<path class="d" pathLength="1" d="'+q+'" stroke="'+(i<far.length?'url(#rg)':'var(--g2,var(--acc))')+'" style="stroke-width:'+f((i<far.length?2.2:1.5)*u)+'"/>').join('')+
-    far.map(l=>dot(l.e,'var(--bg)',12)+dot(l.e,'var(--ink)',7)).join('')+home.map(l=>dot(l.a,'var(--bg)',10)+dot(l.a,'var(--ink2)',5)).join('')+
-    far.map(l=>word(l.t.name.replace(/\s+trip$/i,'').split(/\s+(?:and|&)\s+/i)[0].replace(/\s+[a-z]\S*$/,''),l.e,l.e[1]<l.a[1]?-12:21,'')).join('')+home.map(l=>word(l.t.from,l.a,-11,'s')).join('')+'</svg>';
+    far.map(l=>'<g'+(l.pl.length?' data-pl="'+esc(plKey(l.pl[l.g?0:l.pl.length-1].n))+'"':'')+'>'+dot(l.e,'var(--bg)',12)+dot(l.e,'var(--ink)',7)+'</g>').join('')+home.map(l=>dot(l.a,'var(--bg)',10)+dot(l.a,'var(--ink2)',5)).join('')+
+    far.map(l=>word(l.g?tripLabel(l.t):(l.pl.find(q=>Math.hypot(q.x-l.e[0],q.y-l.e[1])<2)||l.pl[l.pl.length-1]).n,l.e,l.e[1]<l.a[1]?-12:21,'')).join('')+home.map(l=>word(l.t.from||HOME.n,l.a,-11,'s')).join('')+'</svg>';
 }
 function roadCard(t){
   const art=routeArt(t.route);
@@ -2389,9 +2531,10 @@ function viewJourney(){
   }
   const tk=sum(trips,t=>t.km);
   
-  if(trips.length)h+='<div class="thero'+(tripDraw?' go':'')+'"><b>'+fmtN(tk,0)+'<small>km</small></b><span>'+trips.length+' trip'+(trips.length===1?'':'s')+' since '+MONTHS_FULL[+trips[trips.length-1].start.slice(5,7)-1]+' '+trips[trips.length-1].start.slice(0,4)+'</span>'+roadsArt(trips)+'</div>';
-  if(trips.length>1)h+='<div class="tbar"><div role="group" aria-label="Sort trips">'+[['month','By month'],['long','Longest']].map(x=>'<button type="button" data-act="trip-sort" data-s="'+x[0]+'" aria-pressed="'+(tripSort===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
-  h+=(trips.length?tripList(trips):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
+  const P=tripSort==='places'&&towns()?allPlaces():null;
+  if(P)h+=placesHero(P);else if(trips.length)h+='<div class="thero'+(tripDraw?' go':'')+'"><b>'+fmtN(tk,0)+'<small>km</small></b><span>'+trips.length+' trip'+(trips.length===1?'':'s')+' since '+MONTHS_FULL[+trips[trips.length-1].start.slice(5,7)-1]+' '+trips[trips.length-1].start.slice(0,4)+'</span>'+roadsArt(trips)+'</div>';
+  if(trips.length>1||P)h+='<div class="tbar"><div role="group" aria-label="Show trips">'+[['month','By month'],['long','Longest'],['places','Places']].map(x=>'<button type="button" data-act="trip-sort" data-s="'+x[0]+'" aria-pressed="'+(tripSort===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
+  h+=(P?placeList(P):trips.length?tripList(trips):'<div class="card"><p class="sub" style="margin:0">No trips yet. Log a road trip with its dates and distance.</p></div>')+
     '<div class="todo"><button class="btn" data-act="add-trip" type="button">Add a trip</button><button class="btn" data-act="plan-trip" type="button">Plan next trip</button></div>';
   h+='<details class="tnear" data-mon="odo"'+(tripOpen.odo?' open':'')+'><summary class="card"><span>Odometer'+(rd.length?', '+fmtN(rd[rd.length-1].odo,0)+' km':'')+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="stack" style="padding-top:16px">'+od+'<div class="sec-title">Odometer readings'+(odos.length?' · '+odos.length:'')+'</div>';
   if(odos.length){
@@ -2411,7 +2554,7 @@ function viewJourney(){
   return h;
 }
 function tripCostLine(t){
-  const c=tripSum(t,summarize(computeFills(vf()),vs(),todayIso()),vs().filter(isToll));
+  const c=tripStats(t).c;
   return c.ok?'<p class="tcost">About <b>'+inr(c.total,0)+'</b>'+(c.tolls>0?', with '+inr(c.tolls,0)+' in tolls':'')+(c.perKm!=null?', '+inr(c.perKm,2)+' per km':'')+(c.each!=null?', '+inr(c.each,0)+' each':'')+'</p>':'';
 }
 function openTrip(id){
@@ -2421,6 +2564,7 @@ function openTrip(id){
   openSheet('<div class="sheet-h"><h2>'+(t?'Edit trip':'New trip')+'</h2><button class="btn sm ghost" data-act="close" type="button">Close</button></div>'+
     (t?tripCostLine(t):'')+
     fld('Trip name','tr-name',d.name,'placeholder="e.g. Bangalore and Mysore"')+
+    (towns()?'<label class="fld"><span>Places on the map</span><input id="tr-pl" autocomplete="off" placeholder="Search a town"></label><div id="tr-sug" class="plc"></div><div id="tr-chips" class="plc on" role="group" aria-label="Places on this trip"></div><button class="btn sm" id="tr-mapb" type="button" data-act="pl-map" aria-expanded="false" style="margin-bottom:12px">Pick on a map</button><div id="tr-map" hidden></div>':'')+
     '<div class="two">'+fld('Start date','tr-start',d.start,'type="date"')+fld('End date (optional)','tr-end',d.end,'type="date"')+'</div>'+
     '<div class="two">'+fld('Start odometer (km)','tr-o1',d.odoStart>0?d.odoStart:'','inputmode="decimal" placeholder="'+(readingsAll().length?fmtN(readingsAll()[readingsAll().length-1].odo,0):'optional')+'"')+fld('End odometer (km)','tr-o2',d.odoEnd>0?d.odoEnd:'','inputmode="decimal" placeholder="optional"')+'</div>'+
     '<div class="two">'+fld('Distance (km)','tr-km',d.km,'inputmode="decimal" placeholder="0"')+fld('People sharing','tr-people',d.people>1?d.people:'','inputmode="numeric" placeholder="1"')+'</div>'+
@@ -2429,6 +2573,8 @@ function openTrip(id){
     '<p class="err" id="f-err" role="alert"></p>'+
     '<button class="btn pri" data-act="save-trip" data-id="'+(t?esc(t.id):'')+'" type="button">'+(t?'Save changes':'Save')+'</button>'+
     (t?'<button class="btn danger" data-act="del" data-kind="trip" data-id="'+esc(t.id)+'" type="button">Delete</button>':''));
+  trAuto=!(t&&Array.isArray(t.places));trPl=t?placesOf(t).slice():[];pmView=null;plChips();
+  if($('#tr-pl')){$('#tr-pl').addEventListener('input',plSug);$('#tr-name').addEventListener('input',()=>{if(!trAuto)return;trPl=placesOf(Object.assign({},t||{km:0},{name:val('tr-name')}));plChips()})}
   const o1=$('#tr-o1'),o2=$('#tr-o2'),kmEl=$('#tr-km');
   const sync=()=>{const a=num(o1.value),b=num(o2.value);if(a>0&&b>a){kmEl.value=String(Math.round((b-a)*10)/10);kmEl.readOnly=true}else kmEl.readOnly=false};
   o1.addEventListener('input',sync);o2.addEventListener('input',sync);sync();
@@ -2444,6 +2590,7 @@ function saveTrip(id){
   if(!(km>0))return showErr('Enter the distance.');
   if(end&&end<start)return showErr('The end date is before the start date.');
   const pp=Math.round(num(val('tr-people')));const body={name,start,end,km:Math.round(km*10)/10,note:val('tr-note'),people:pp>1?pp:0,odoStart:o1>0?Math.round(o1*10)/10:null,odoEnd:o1>0&&o2>o1?Math.round(o2*10)/10:null,u:nowMs()};
+  if(!trAuto)body.places=trPl.map(q=>({n:q.n,x:q.x,y:q.y}));
   if(id){const t=S.trips.find(x=>x.id===id);if(t)Object.assign(t,body)}
   else S.trips.push(Object.assign({id:uid(),veh:veh().id},body));
   touch('fuel_journey');closeSheet();render();toast(id?'Changes saved':'Trip saved');
@@ -2811,7 +2958,12 @@ document.addEventListener('click',function(ev){
       else if(t.dataset.kind==='odo'){S.odos=S.odos.filter(x=>x.id!==id);tomb(id);touch('fuel_journey','fuel_meta')}
       else{S.expenses=S.expenses.filter(x=>x.id!==id);tomb(id);touch('fuel_expenses','fuel_meta')}
       armed=null;closeSheet();render();toast('Deleted');break;
-    case 'trip-sort':tripSort=t.dataset.s;render();break;
+    case 'trip-sort':{const o=tripSort;tripSort=t.dataset.s;tripDraw=(o==='places')!==(tripSort==='places');render();tripDraw=false;break}
+    case 'place':openPlace(t.dataset.k);break;
+    case 'pl-add':plAdd(towns().all[+t.dataset.i]);break;
+    case 'pl-del':trAuto=false;trPl.splice(+t.dataset.i,1);plChips();break;
+    case 'pl-map':{const m=$('#tr-map');m.hidden=!m.hidden;t.setAttribute('aria-expanded',String(!m.hidden));pmView=null;plMap();break}
+    case 'pl-out':pmView=null;plMap();break;
     case 'logf':logFilter=t.dataset.f;logLimit=100;render();break;
     case 'wrapped':openWrapped(t.dataset.y);break;
     case 'wrap-share':shareWrapped();break;
