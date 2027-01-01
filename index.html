@@ -938,17 +938,20 @@ const fmtMonth=ym=>MON[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
 // in between are added in. A "missed fill-up" flag voids the stretch it sits in.
 function computeFills(fills){
   const rows=fills.map(x=>Object.assign({},x)).sort((a,b)=>(a.odo-b.odo)||a.date.localeCompare(b.date));
-  let base=null,accL=0,accCost=0,invalid=false;
+  let base=null,accL=0,accCost=0,invalid=false,tank=[];
+  // A tank's mileage is known only at the next full fill-up, but it belongs to the fuel put in before it.
+  // srcG and srcS name that fuel's grade and pump, and stay null when a top-up mixed two kinds.
+  const same=k=>{const a=tank.map(x=>String(x[k]||'').trim());return a.length&&a[0]&&a.every(x=>x===a[0])?a[0]:null};
   for(const f of rows){
-    f.kmpl=null;f.cpk=null;f.dist=null;f.segL=null;f.segCost=null;
+    f.srcG=null;f.srcS=null;f.kmpl=null;f.cpk=null;f.dist=null;f.segL=null;f.segCost=null;
     if(f.missed)invalid=true;
     accL+=f.l;accCost+=f.total;
     if(f.full){
       if(base!=null&&!invalid&&f.odo>base&&accL>0){
-        f.dist=f.odo-base;f.kmpl=f.dist/accL;f.cpk=accCost/f.dist;f.segL=accL;f.segCost=accCost;
+        f.dist=f.odo-base;f.kmpl=f.dist/accL;f.cpk=accCost/f.dist;f.segL=accL;f.segCost=accCost;f.srcG=same('grade');f.srcS=same('station');
       }
-      base=f.odo;accL=0;accCost=0;invalid=false;
-    }
+      base=f.odo;accL=0;accCost=0;invalid=false;tank=[f];
+    }else tank.push(f);
   }
   return rows;
 }
@@ -1019,13 +1022,13 @@ function stationStats(rows){
   const m={};
   rows.forEach(r=>{
     const k=String(r.station||'').trim();if(!k)return;
-    const o=m[k]||(m[k]={name:k,n:0,litres:0,spend:0,km:[],last:''});
+    const o=m[k]||(m[k]={name:k,n:0,litres:0,spend:0,dist:0,segL:0,tanks:0,last:''});
     o.n++;o.litres+=r.l||0;o.spend+=r.total||0;
-    if(r.kmpl!=null&&isFinite(r.kmpl))o.km.push(r.kmpl);
     if(r.date>o.last)o.last=r.date;
   });
+  rows.forEach(r=>{const o=r.kmpl!=null&&m[r.srcS];if(o){o.dist+=r.dist;o.segL+=r.segL;o.tanks++}});
   return Object.values(m).map(o=>({name:o.name,n:o.n,litres:r2(o.litres),spend:r2(o.spend),last:o.last,
-    avgPpl:o.litres>0?o.spend/o.litres:null,kmpl:o.km.length?r2(sum(o.km,x=>x)/o.km.length):null}))
+    avgPpl:o.litres>0?o.spend/o.litres:null,tanks:o.tanks,kmpl:o.segL>0?r2(o.dist/o.segL):null}))
     .sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));
 }
 function budgetInfo(spent,budget,today){
@@ -1226,13 +1229,13 @@ function gradeStats(rows){
   const by={};
   rows.forEach(r=>{
     if(!r.grade)return;
-    const g=by[r.grade]||(by[r.grade]={grade:r.grade,fills:0,litres:0,spend:0,dist:0,segL:0});
+    const g=by[r.grade]||(by[r.grade]={grade:r.grade,fills:0,litres:0,spend:0,dist:0,segL:0,tanks:0});
     g.fills++;g.litres+=r.l;g.spend+=r.total;
-    if(r.kmpl!=null){g.dist+=r.dist;g.segL+=r.segL}
   });
+  rows.forEach(r=>{const g=r.kmpl!=null&&by[r.srcG];if(g){g.dist+=r.dist;g.segL+=r.segL;g.tanks++}});
   return Object.keys(by).map(k=>{
     const g=by[k];
-    return {grade:g.grade,fills:g.fills,avgPpl:g.litres>0?g.spend/g.litres:null,avgKmpl:g.segL>0?g.dist/g.segL:null};
+    return {grade:g.grade,fills:g.fills,tanks:g.tanks,avgPpl:g.litres>0?g.spend/g.litres:null,avgKmpl:g.segL>0?g.dist/g.segL:null};
   });
 }
 
@@ -1790,7 +1793,7 @@ function openWrapped(y){
   const S1=(k,big,u,sub)=>sl.push('<section class="wr-s"><p class="wr-k">'+k+'</p><p class="wr-big num">'+big+(u?'<small>'+u+'</small>':'')+'</p>'+(sub?'<p class="wr-sub">'+sub+'</p>':'')+'</section>');
   S1('Your '+esc(y)+' with the '+esc(v.name),fmtN(w.distance,0),' km',w.fills+' fill-ups · '+fmtN(w.litres,0)+' litres of fuel');
   S1('You spent',inr(w.total,0),'',inr(w.fuel,0)+' on fuel and '+inr(w.other,0)+' on everything else');
-  if(w.best)S1('Your best tank',fmtN(w.best.kmpl,1),' km/l',fmtDate(w.best.date)+(w.best.station?' at '+esc(w.best.station):'')+(w.avgKmpl?' · your average was '+fmtN(w.avgKmpl,1):''));
+  if(w.best)S1('Your best tank',fmtN(w.best.kmpl,1),' km/l',fmtDate(w.best.date)+(w.best.srcS?' · fuel from '+esc(w.best.srcS):'')+(w.avgKmpl?' · your average was '+fmtN(w.avgKmpl,1):''));
   if(w.station)S1('Your go-to pump',esc(w.station.name),'',w.station.n+' visits'+(w.station.avgPpl?' · '+inr(w.station.avgPpl,2)+'/L on average':''));
   if(w.trip)S1('Your longest trip',fmtN(w.trip.km,0),' km',esc(w.trip.name||'Trip')+(w.trips>1?' · '+w.trips+' trips, '+fmtN(w.tripKm,0)+' km in all':''));
   if(w.allCpk)S1('Every kilometre cost you',inr(w.allCpk,2),'','fuel, tolls, insurance and the rest'+(w.topMonth?' · costliest month: '+MON[+w.topMonth.ym.slice(5,7)-1]:''));
@@ -1831,10 +1834,10 @@ function lifeCard(rows,exps){
 }
 function stationCard(rows){
   const st=stationStats(rows);if(st.length<2)return '';
-  const best=st.filter(x=>x.kmpl!=null).reduce((m,x)=>!m||x.kmpl>m.kmpl?x:m,null),cheap=st.filter(x=>x.avgPpl!=null).reduce((m,x)=>!m||x.avgPpl<m.avgPpl?x:m,null);
-  return '<div class="card"><h2>Fuel stations</h2><div class="sub">Average price and mileage at each pump. Tap one to see its fill-ups.</div><div class="stn">'+
+  const best=st.filter(x=>x.kmpl!=null&&x.tanks>1).reduce((m,x)=>!m||x.kmpl>m.kmpl?x:m,null),cheap=st.filter(x=>x.avgPpl!=null).reduce((m,x)=>!m||x.avgPpl<m.avgPpl?x:m,null);
+  return '<div class="card"><h2>Fuel stations</h2><div class="sub">Average price, and the mileage you got from fuel bought there. Tap one to see its fill-ups.</div><div class="stn">'+
     st.slice(0,8).map(x=>'<button class="row" type="button" data-act="st-go" data-s="'+esc(x.name)+'"><span class="mid"><b>'+esc(x.name)+(cheap===x?' <i class="tagc">Cheapest</i>':'')+'</b><small>'+x.n+' fill'+(x.n===1?'':'s')+' · '+inr(x.spend,0)+' · last '+fmtShort(x.last)+'</small></span>'+
-      '<span class="end"><b>'+(x.avgPpl!=null?inr(x.avgPpl,2)+'<small>/L</small>':'—')+'</b><small>'+(x.kmpl!=null?fmtN(x.kmpl,1)+' km/l':'no mileage yet')+(best===x?' · best':'')+'</small></span></button>').join('')+'</div></div>';
+      '<span class="end"><b>'+(x.avgPpl!=null?inr(x.avgPpl,2)+'<small>/L</small>':'—')+'</b><small>'+(x.kmpl!=null?fmtN(x.kmpl,1)+' km/l'+(x.tanks===1?' · 1 tank':''):'no mileage yet')+(best===x?' · best':'')+'</small></span></button>').join('')+'</div></div>';
 }
 function tripCard(s,rows){
   const lastP=rows.length?rows[rows.length-1]:null;
@@ -2026,7 +2029,7 @@ function telemetryCard(rows,s){
   const rank=valid.slice().sort((a,b)=>b.kmpl-a.kmpl||b.date.localeCompare(a.date)),top=rank.slice(0,8),lastPos=rank.indexOf(last)+1;
   const gcol={Premium:'#ff4d4d','E20 Premium':'#ff8a1f',E20:'#ffd23f',E10:'#f2f2f2'};
   const li=(r,pos,extra)=>{const d=r.kmpl-best,isB=d>-1e-9;
-    return '<li class="'+tone(r.kmpl)+(isB?' best':'')+(r===last?' last':'')+(extra||'')+'" style="--w:'+Math.max(6,Math.round(100*r.kmpl/best))+'%"><b class="pos">'+pos+'</b><span class="dt">'+fmtShort(r.date)+(r===last?' <em>LAST</em>':'')+'</span><span class="gd" aria-hidden="true" title="'+esc(r.grade||'no grade')+'" style="'+(gcol[r.grade]?'background:'+gcol[r.grade]:'')+'"></span><i class="bar"><u></u></i><span class="val">'+fmtN(r.kmpl,1)+'</span><span class="dl">'+(isB?'BEST':'−'+fmtN(-d,1))+'</span></li>'};
+    return '<li class="'+tone(r.kmpl)+(isB?' best':'')+(r===last?' last':'')+(extra||'')+'" style="--w:'+Math.max(6,Math.round(100*r.kmpl/best))+'%"><b class="pos">'+pos+'</b><span class="dt">'+fmtShort(r.date)+(r===last?' <em>LAST</em>':'')+'</span><span class="gd" aria-hidden="true" title="'+esc(r.srcG||'no grade')+'" style="'+(gcol[r.srcG]?'background:'+gcol[r.srcG]:'')+'"></span><i class="bar"><u></u></i><span class="val">'+fmtN(r.kmpl,1)+'</span><span class="dl">'+(isB?'BEST':'−'+fmtN(-d,1))+'</span></li>'};
   h+='<div class="tel-sub">Timing · ranked by km/l</div><ol class="tower">'+top.map((r,i)=>li(r,i+1)).join('')+(lastPos>top.length?'<li class="gap" aria-hidden="true">···</li>'+li(last,lastPos):'')+'</ol>';
   h+='<div class="tel-key"><span><i class="p"></i>Best</span><span><i class="g"></i>Above pace</span><span><i class="y"></i>Below pace</span><span><i class="gd" style="background:#ff4d4d"></i>Premium</span><span><i class="gd" style="background:#ffd23f"></i>E20</span><span><i class="gd" style="background:#ff8a1f"></i>E20 Premium</span><span><i class="gd" style="background:#f2f2f2"></i>E10</span></div></div>';
   return h;
@@ -2088,8 +2091,8 @@ function viewTrends(){
   const gs=gradeStats(rows);
   h+='<div class="card"><h2>By fuel grade</h2>';
   if(gs.length){
-    h+='<div class="sub">Average mileage and price for each grade you have logged.</div><div style="margin-top:6px">'+
-      gs.map(g=>'<div class="rem"><div><b>'+esc(g.grade)+'</b><small>'+g.fills+' fill-up'+(g.fills===1?'':'s')+'</small></div><div class="end"><b class="num">'+(g.avgKmpl!=null?fmtN(g.avgKmpl,1)+' km/l':'—')+'</b><small>'+(g.avgPpl!=null?inr(g.avgPpl,2)+'/L':'')+'</small></div></div>').join('')+'</div>'+
+    h+='<div class="sub">Price, and the mileage you got from tanks of each fuel. Tanks topped up with a different fuel are left out.</div><div style="margin-top:6px">'+
+      gs.map(g=>'<div class="rem"><div><b>'+esc(g.grade)+'</b><small>'+g.fills+' fill-up'+(g.fills===1?'':'s')+'</small></div><div class="end"><b class="num">'+(g.avgKmpl!=null?fmtN(g.avgKmpl,1)+' km/l':'—')+'</b><small>'+(g.avgPpl!=null?inr(g.avgPpl,2)+'/L':'')+(g.avgKmpl!=null?' · '+g.tanks+' tank'+(g.tanks===1?'':'s'):'')+'</small></div></div>').join('')+'</div>'+
       (gs.length<2?'<p class="hint" style="margin-top:8px">Log fill-ups with another grade to compare.</p>':'');
   }else h+='<p class="sub" style="margin:6px 0 0">Choose a fuel grade when you log a fill-up, or edit an old one, to compare price and mileage by grade.</p>';
   h+='</div>';
